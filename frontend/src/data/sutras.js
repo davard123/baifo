@@ -222,6 +222,7 @@ export const SUTRAS = [
       { id: 'dizang-05-sing-film', label: '唱诵 · 第五品', title: '地藏经第五品 唱诵《地狱名号》：普贤菩萨请地藏菩萨说出地狱的名字——莫轻小恶，以为无罪，死后有报，纤毫受之。字幕逐字变色，可跟唱。画面和唱诵由 AI 制作', src: '/jing/recite/dizang-05-sing-film.mp4', poster: '/jing/recite/dizang-05-sing-film-poster.jpg', yt: 'Z9BkspObqdU', ytFrom: '2026-11-15' },
       { id: 'dizang-06-sing-film', label: '唱诵 · 第六品', title: '地藏经第六品 唱诵《如来赞叹》：佛陀当众称扬赞叹地藏菩萨，一件一件说供养、读经、为家人回向的利益。字幕逐字变色，可跟唱。画面和唱诵由 AI 制作', src: '/jing/recite/dizang-06-sing-film.mp4', poster: '/jing/recite/dizang-06-sing-film-poster.jpg', yt: 'ocweRD9n45k', ytFrom: '2026-11-17' },
       { id: 'dizang-07-sing-film', label: '唱诵 · 第七品', title: '地藏经第七品 唱诵《利益存亡》：临终和身后，家人能为亡者做什么——七分功德，亡者得一。字幕逐字变色，可跟唱。画面和唱诵由 AI 制作', src: '/jing/recite/dizang-07-sing-film.mp4', poster: '/jing/recite/dizang-07-sing-film-poster.jpg', yt: '9kbeFWY0FFI', ytFrom: '2026-11-20' },
+      { id: 'dizang-08-sing-film', label: '唱诵 · 第八品', title: '地藏经第八品 唱诵《阎罗王众赞叹》：临终时来接他的「亲人」，可能不是亲人——家里点香读经，鬼王也来守护；临终时眷属该为他念佛名号。字幕逐字变色，可跟唱。画面和唱诵由 AI 制作', src: '/jing/recite/dizang-08-sing-film.mp4', poster: '/jing/recite/dizang-08-sing-film-poster.jpg', yt: 'zVUluhzQ19k', ytFrom: '2026-11-26' },
       ...RECITE.dizang.videos,
     ],
     shorts: [
@@ -246,6 +247,9 @@ export const SUTRAS = [
       { title: '家里老人临终那天，这种拜法反而害他', src: '/jing/shorts/dizang07-1.mp4', poster: '/jing/shorts/dizang07-1.jpg', yt: 'YAZApeVtq5I', ytFrom: '2026-11-20' },
       { title: '亲人为亡者做功德，亡者只得七分之一', src: '/jing/shorts/dizang07-2.mp4', poster: '/jing/shorts/dizang07-2.jpg', yt: 'p35emN-rmbg', ytFrom: '2026-11-21' },
       { title: '给亡人办斋饭，这一口千万别先吃', src: '/jing/shorts/dizang07-3.mp4', poster: '/jing/shorts/dizang07-3.jpg', yt: 'pu8YcNr5Vkg', ytFrom: '2026-11-22' },
+      { title: '家里每天点一炷香，经里说谁会来守门', src: '/jing/shorts/dizang08-1.mp4', poster: '/jing/shorts/dizang08-1.jpg', yt: 'nVbTCpEjaT8', ytFrom: '2026-11-27' },
+      { title: '家里刚添了孩子，这顿酒先别摆', src: '/jing/shorts/dizang08-2.mp4', poster: '/jing/shorts/dizang08-2.jpg', yt: '6F2T355gUrA', ytFrom: '2026-11-28' },
+      { title: '临终来接他的亲人，可能不是亲人', src: '/jing/shorts/dizang08-3.mp4', poster: '/jing/shorts/dizang08-3.jpg', yt: 'uxyklOv3YFI', ytFrom: '2026-11-29' },
     ],
     faqs: [
       { q: '地藏经有几品、多少字？', a: `全经十三品，本页经文按 CBETA 与汉传通行本两源对照校订，共 ${dizang.charCount} 字（不算标点）。` },
