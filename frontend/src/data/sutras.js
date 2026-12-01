@@ -251,9 +251,9 @@ export const SUTRAS = [
       { title: '家里每天点一炷香，经里说谁会来守门', src: '/jing/shorts/dizang08-1.mp4', poster: '/jing/shorts/dizang08-1.jpg', yt: 'nVbTCpEjaT8', ytFrom: '2026-11-27' },
       { title: '家里刚添了孩子，这顿酒先别摆', src: '/jing/shorts/dizang08-2.mp4', poster: '/jing/shorts/dizang08-2.jpg', yt: '6F2T355gUrA', ytFrom: '2026-11-28' },
       { title: '临终来接他的亲人，可能不是亲人', src: '/jing/shorts/dizang08-3.mp4', poster: '/jing/shorts/dizang08-3.jpg', yt: 'uxyklOv3YFI', ytFrom: '2026-11-29' },
-      { title: '家人临终那一刻，只有你在也能做这件事', src: '/jing/shorts/dizang09-1.mp4', poster: '/jing/shorts/dizang09-1.jpg', yt: 'Izhr2Vg_WEg', ytFrom: '2026-12-01' },
-      { title: '路过寺庙听见念经，经里说先停一下', src: '/jing/shorts/dizang09-2.mp4', poster: '/jing/shorts/dizang09-2.jpg', yt: '-4dKLHFQggc', ytFrom: '2026-12-02' },
-      { title: '做过对不起人的事，经里说还有一条路', src: '/jing/shorts/dizang09-3.mp4', poster: '/jing/shorts/dizang09-3.jpg', yt: 'FXe5J0Tbi7U', ytFrom: '2026-12-03' },
+      { title: '家人临终那一刻，只有你在也能做这件事', src: '/jing/shorts/dizang09-1.mp4', poster: '/jing/shorts/dizang09-1.jpg' },
+      { title: '路过寺庙听见念经，经里说先停一下', src: '/jing/shorts/dizang09-2.mp4', poster: '/jing/shorts/dizang09-2.jpg' },
+      { title: '做过对不起人的事，经里说还有一条路', src: '/jing/shorts/dizang09-3.mp4', poster: '/jing/shorts/dizang09-3.jpg' },
     ],
     faqs: [
       { q: '地藏经有几品、多少字？', a: `全经十三品，本页经文按 CBETA 与汉传通行本两源对照校订，共 ${dizang.charCount} 字（不算标点）。` },
