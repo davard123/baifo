@@ -12,6 +12,10 @@ defineProps({
 })
 
 // 全屏：iPad Safari、安卓支持；iPhone Safari 不支持网页全屏，按钮自动隐藏
+// 2026-12-01 David：进页面默认就全屏。浏览器不许网页自己进全屏，得等用户点一下，
+// 所以页面上第一次点击（点哪里都行）时顺手进全屏；抽屉里的按钮平时是「退出全屏」，
+// 退出后露出浏览器地址栏和菜单。用户自己退出过，这次打开网站期间就不再自动进
+const AUTO_FS_OFF_KEY = 'fopusha-auto-fs-off'
 const canFullscreen = ref(false)
 const isFullscreen = ref(false)
 
@@ -25,13 +29,37 @@ function syncFullscreen() {
   document.documentElement.classList.toggle('is-fullscreen', isFullscreen.value)
 }
 
+function enterFullscreen() {
+  const el = document.documentElement
+  try {
+    const p = (el.requestFullscreen || el.webkitRequestFullscreen)?.call(el)
+    p?.catch?.(() => {})
+  } catch { /* 浏览器拒绝就算了，照常显示 */ }
+}
+
+function autoFullscreenOff() {
+  try { return sessionStorage.getItem(AUTO_FS_OFF_KEY) === '1' } catch { return false }
+}
+
 function toggleFullscreen() {
   if (currentFullscreenElement()) {
+    try { sessionStorage.setItem(AUTO_FS_OFF_KEY, '1') } catch { /* 无痕模式等 */ }
     ;(document.exitFullscreen || document.webkitExitFullscreen)?.call(document)
     return
   }
-  const el = document.documentElement
-  ;(el.requestFullscreen || el.webkitRequestFullscreen)?.call(el)
+  try { sessionStorage.removeItem(AUTO_FS_OFF_KEY) } catch { /* 无痕模式等 */ }
+  enterFullscreen()
+}
+
+// 第一次点页面时自动全屏（点全屏按钮本身那次交给按钮处理）
+function onFirstTap(event) {
+  stopAutoFullscreen()
+  if (event.target?.closest?.('.nav-btn--fs')) return
+  if (!canFullscreen.value || currentFullscreenElement() || autoFullscreenOff()) return
+  enterFullscreen()
+}
+function stopAutoFullscreen() {
+  document.removeEventListener('click', onFirstTap, true)
 }
 
 onMounted(() => {
@@ -40,9 +68,13 @@ onMounted(() => {
   document.addEventListener('webkitfullscreenchange', syncFullscreen)
   // 全屏状态下切到下一页：新页面一挂上就按当前全屏状态补上 is-fullscreen，不用再点一次
   syncFullscreen()
+  if (canFullscreen.value && !currentFullscreenElement() && !autoFullscreenOff()) {
+    document.addEventListener('click', onFirstTap, true)
+  }
 })
 
 onBeforeUnmount(() => {
+  stopAutoFullscreen()
   // 还在全屏就留着这个类（下一页接着用）；已退出全屏才去掉
   if (!currentFullscreenElement()) document.documentElement.classList.remove('is-fullscreen')
   document.removeEventListener('fullscreenchange', syncFullscreen)
@@ -65,11 +97,12 @@ onBeforeUnmount(() => {
       v-if="canFullscreen"
       type="button"
       class="nav-btn nav-btn--fs"
-      :aria-label="isFullscreen ? '退出全屏' : '全屏'"
-      :title="isFullscreen ? '退出全屏' : '全屏'"
+      :class="{ 'nav-btn--fs-exit': isFullscreen }"
+      :aria-label="isFullscreen ? '退出全屏，显示浏览器菜单' : '全屏'"
+      :title="isFullscreen ? '退出全屏，显示浏览器菜单' : '全屏'"
       @click="toggleFullscreen"
     >
-      {{ isFullscreen ? '✕' : '⛶' }}
+      {{ isFullscreen ? '退出全屏' : '⛶' }}
     </button>
   </nav>
 </template>
@@ -114,6 +147,11 @@ onBeforeUnmount(() => {
   min-width: 40px;
   padding-inline: 8px;
   font-size: 1.05rem;
+}
+
+.nav-btn--fs.nav-btn--fs-exit {
+  padding-inline: 12px;
+  font-size: 0.86rem;
 }
 
 .nav-btn:focus-visible {
