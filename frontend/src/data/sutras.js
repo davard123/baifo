@@ -223,7 +223,7 @@ export const SUTRAS = [
       { id: 'dizang-06-sing-film', label: '唱诵 · 第六品', title: '地藏经第六品 唱诵《如来赞叹》：佛陀当众称扬赞叹地藏菩萨，一件一件说供养、读经、为家人回向的利益。字幕逐字变色，可跟唱。画面和唱诵由 AI 制作', src: '/jing/recite/dizang-06-sing-film.mp4', poster: '/jing/recite/dizang-06-sing-film-poster.jpg', yt: 'ocweRD9n45k', ytFrom: '2026-11-17' },
       { id: 'dizang-07-sing-film', label: '唱诵 · 第七品', title: '地藏经第七品 唱诵《利益存亡》：临终和身后，家人能为亡者做什么——七分功德，亡者得一。字幕逐字变色，可跟唱。画面和唱诵由 AI 制作', src: '/jing/recite/dizang-07-sing-film.mp4', poster: '/jing/recite/dizang-07-sing-film-poster.jpg', yt: '9kbeFWY0FFI', ytFrom: '2026-11-20' },
       { id: 'dizang-08-sing-film', label: '唱诵 · 第八品', title: '地藏经第八品 唱诵《阎罗王众赞叹》：临终时来接他的「亲人」，可能不是亲人——家里点香读经，鬼王也来守护；临终时眷属该为他念佛名号。字幕逐字变色，可跟唱。画面和唱诵由 AI 制作', src: '/jing/recite/dizang-08-sing-film.mp4', poster: '/jing/recite/dizang-08-sing-film-poster.jpg', yt: 'zVUluhzQ19k', ytFrom: '2026-11-26' },
-      { id: 'dizang-09-sing-film', label: '唱诵 · 第九品', title: '地藏经第九品 唱诵《称佛名号》：家人临终时，哪怕身边只有你一个人，为他高声念一尊佛名，经里说他的罪业也能渐渐消灭——一尊一尊过去佛名，听到、恭敬、念诵都有大利益。字幕逐字变色，可跟唱。画面和唱诵由 AI 制作', src: '/jing/recite/dizang-09-sing-film.mp4', poster: '/jing/recite/dizang-09-sing-film-poster.jpg', yt: 'BHSxM9rTDUg', ytFrom: '2026-11-30' },
+      { id: 'dizang-09-sing-film', label: '唱诵 · 第九品', title: '地藏经第九品 唱诵《称佛名号》：每天念一句佛，日子会慢慢变亮——女儿陪母亲上山走走，一殿一殿看过去，一尊一尊佛名念下来；经里说听到、恭敬、念诵佛名都有大利益，家人临终时为他高声念一尊佛名，也能帮他。字幕逐字变色，可跟唱。画面和唱诵由 AI 制作', src: '/jing/recite/dizang-09-sing-film.mp4', poster: '/jing/recite/dizang-09-sing-film-poster.jpg', yt: 'AZAkb6NFU4M', ytFrom: '2026-12-01' },
       ...RECITE.dizang.videos,
     ],
     shorts: [
@@ -251,9 +251,9 @@ export const SUTRAS = [
       { title: '家里每天点一炷香，经里说谁会来守门', src: '/jing/shorts/dizang08-1.mp4', poster: '/jing/shorts/dizang08-1.jpg', yt: 'nVbTCpEjaT8', ytFrom: '2026-11-27' },
       { title: '家里刚添了孩子，这顿酒先别摆', src: '/jing/shorts/dizang08-2.mp4', poster: '/jing/shorts/dizang08-2.jpg', yt: '6F2T355gUrA', ytFrom: '2026-11-28' },
       { title: '临终来接他的亲人，可能不是亲人', src: '/jing/shorts/dizang08-3.mp4', poster: '/jing/shorts/dizang08-3.jpg', yt: 'uxyklOv3YFI', ytFrom: '2026-11-29' },
-      { title: '家人临终那一刻，只有你在也能做这件事', src: '/jing/shorts/dizang09-1.mp4', poster: '/jing/shorts/dizang09-1.jpg' },
-      { title: '路过寺庙听见念经，经里说先停一下', src: '/jing/shorts/dizang09-2.mp4', poster: '/jing/shorts/dizang09-2.jpg' },
-      { title: '做过对不起人的事，经里说还有一条路', src: '/jing/shorts/dizang09-3.mp4', poster: '/jing/shorts/dizang09-3.jpg' },
+      { title: '陪家人念一声佛，他心里就不慌了', src: '/jing/shorts/dizang09-1.mp4', poster: '/jing/shorts/dizang09-1.jpg' },
+      { title: '听见一声佛号，这一天都亮了', src: '/jing/shorts/dizang09-2.mp4', poster: '/jing/shorts/dizang09-2.jpg' },
+      { title: '念一句就够了，这么多佛都在听', src: '/jing/shorts/dizang09-3.mp4', poster: '/jing/shorts/dizang09-3.jpg' },
     ],
     faqs: [
       { q: '地藏经有几品、多少字？', a: `全经十三品，本页经文按 CBETA 与汉传通行本两源对照校订，共 ${dizang.charCount} 字（不算标点）。` },
