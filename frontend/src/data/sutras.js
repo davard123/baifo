@@ -225,6 +225,7 @@ export const SUTRAS = [
       { id: 'dizang-08-sing-film', label: '唱诵 · 第八品', title: '地藏经第八品 唱诵《阎罗王众赞叹》：临终时来接他的「亲人」，可能不是亲人——家里点香读经，鬼王也来守护；临终时眷属该为他念佛名号。字幕逐字变色，可跟唱。画面和唱诵由 AI 制作', src: '/jing/recite/dizang-08-sing-film.mp4', poster: '/jing/recite/dizang-08-sing-film-poster.jpg', yt: 'zVUluhzQ19k', ytFrom: '2026-11-26' },
       { id: 'dizang-09-sing-film', label: '唱诵 · 第九品', title: '地藏经第九品 唱诵《称佛名号》：每天念一句佛，日子会慢慢变亮——女儿陪母亲上山走走，一殿一殿看过去，一尊一尊佛名念下来；经里说听到、恭敬、念诵佛名都有大利益，家人临终时为他高声念一尊佛名，也能帮他。字幕逐字变色，可跟唱。画面和唱诵由 AI 制作', src: '/jing/recite/dizang-09-sing-film.mp4', poster: '/jing/recite/dizang-09-sing-film-poster.jpg', yt: 'AZAkb6NFU4M', ytFrom: '2026-12-01' },
       { id: 'dizang-10-sing-film', label: '唱诵 · 第十品', title: '地藏经第十品 唱诵《校量布施》：钱不多，也想帮人一把——小镇面馆的老板娘多加的一个蛋，一份好意一个人传一个人；经里说布施轻重不在钱多少，在亲手、软言、慈心和回向。字幕逐字变色，可跟唱。画面和唱诵由 AI 制作', src: '/jing/recite/dizang-10-sing-film.mp4', poster: '/jing/recite/dizang-10-sing-film-poster.jpg', yt: '22Sue8VRGnw', ytFrom: '2026-12-04' },
+      { id: 'dizang-11-sing-film', label: '唱诵 · 第十一品', title: '地藏经第十一品 唱诵《地神护法》：新家最亮的角落，留给这一尊——一对年轻夫妻在阳光满屋的新家安一个小佛龛；经里说家中供养地藏菩萨像、读诵这部经，坚牢地神日夜守护，得十种利益。字幕逐字变色，可跟唱。画面和唱诵由 AI 制作', src: '/jing/recite/dizang-11-sing-film.mp4', poster: '/jing/recite/dizang-11-sing-film-poster.jpg', yt: 'SC0lof3WtfM', ytFrom: '2026-12-05' },
       ...RECITE.dizang.videos,
     ],
     shorts: [
@@ -258,6 +259,9 @@ export const SUTRAS = [
       { title: '照顾生病的家人，也是在种大福', src: '/jing/shorts/dizang10-1.mp4', poster: '/jing/shorts/dizang10-1.jpg', yt: 'GAJt4sXHgvk', ytFrom: '2026-12-05' },
       { title: '帮人时笑一笑，再说一句暖心话', src: '/jing/shorts/dizang10-2.mp4', poster: '/jing/shorts/dizang10-2.jpg', yt: 'wChB6zypy54', ytFrom: '2026-12-06' },
       { title: '一点点小善事，分给大家福更大', src: '/jing/shorts/dizang10-3.mp4', poster: '/jing/shorts/dizang10-3.jpg', yt: 'oCbjxo3RQrQ', ytFrom: '2026-12-07' },
+      { title: '家里供一尊佛像，经里说有十样好', src: '/jing/shorts/dizang11-1.mp4', poster: '/jing/shorts/dizang11-1.jpg', yt: 'RvQXZe0RVpc', ytFrom: '2026-12-06' },
+      { title: '新家最亮的角落，经里说留给这一尊', src: '/jing/shorts/dizang11-2.mp4', poster: '/jing/shorts/dizang11-2.jpg', yt: 'EluBdqEQBJI', ytFrom: '2026-12-07' },
+      { title: '家里放一本经，日夜有人守护', src: '/jing/shorts/dizang11-3.mp4', poster: '/jing/shorts/dizang11-3.jpg', yt: 'Io2oOy-yex8', ytFrom: '2026-12-08' },
     ],
     faqs: [
       { q: '地藏经有几品、多少字？', a: `全经十三品，本页经文按 CBETA 与汉传通行本两源对照校订，共 ${dizang.charCount} 字（不算标点）。` },
