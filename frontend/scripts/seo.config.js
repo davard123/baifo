@@ -790,12 +790,31 @@ const NIANJING_SIZE = {
   renwang: '八品，从「序品第一」到「嘱累品第八」',
 }
 
+// 搜索量大的三部：<title> 和 meta description 开头直接放用户搜的原话
+// （简体「楞严咒全文拼音版」，繁体「楞嚴咒全文注音版」），篇幅放进标题。只影响 <title>、description、og，
+// H1、正文、经文都不动。繁体写简体，预渲染再整体转繁体。
+const NIANJING_SEARCH_META = {
+  lengyan: { size: '共二千六百二十字，', tail: '' },
+  dabeizhou: { size: '', tail: ' 八十四句' },
+  xinjing: { size: '', tail: ' 二百六十字' },
+}
+
 function nianjingPage(item) {
   const path = `/nianjing/${item.slug}`
   const full = NIANJING_FULL_NAME[item.slug] || item.header?.title || item.title
   const parts = NIANJING_PARTS[item.slug] ? ` ${NIANJING_PARTS[item.slug]}` : ''
   const size = NIANJING_SIZE[item.slug] ? `（${NIANJING_SIZE[item.slug]}）` : ''
   const description = `${full}全文${size}，每个字都标了拼音。打开「听我念」自己出声念，念到哪一句、页面就走到哪一句；手机竖屏卡拉OK或提词器、平板横屏左右两栏，可配木鱼或佛乐。声音只在手机上识别，不上传。`
+  const hantDescription = `${full}全文${size}，每个字都标了注音，也能换成拼音或只看字。打开「听我念」自己出声念，念到哪一句、页面就走到哪一句；也能自动往下走或手动翻页，可配木鱼或佛乐。声音只在手机上识别，不上传。`
+  const sm = NIANJING_SEARCH_META[item.slug]
+  const metaTitle = sm
+    ? `${item.title}全文拼音版｜${sm.size}${full}${parts}${sm.tail}，跟着念`
+    : `${item.title}全文（带拼音）｜${full}${parts}，跟着念`
+  const metaDescription = sm ? `${item.title}全文拼音版：${description}` : description
+  const hantTitle = sm
+    ? `${item.title}全文注音版｜${sm.size}${full}${parts}${sm.tail} 附拼音，跟着念`
+    : `${item.title}全文（注音版）｜${full}${parts} 附注音、拼音，跟着念`
+  const hantMetaDescription = sm ? `${item.title}全文注音版：${hantDescription}` : hantDescription
   const heading = `${item.title}全文（带拼音）`
   // 同一部经在 /jing/ 还有女声读诵、唱诵视频。分工：念经页主打「全文 + 拼音/注音 + 自己出声念」，
   // 诵经页主打「听录音、看视频跟着念」；两页各自 canonical，互相链接。
@@ -806,14 +825,14 @@ function nianjingPage(item) {
   return {
     path,
     nianjingSlug: item.slug,
-    title: `${item.title}全文（带拼音）｜${full}${parts}，跟着念`,
-    description,
+    title: metaTitle,
+    description: metaDescription,
     heading,
     summary: `${full}全文${size}，每个字都标了拼音。按「开始」自己出声念，念到哪一句就亮到哪一句；不方便出声时可以让它自动往下走，或手动翻页。`,
     leadLink,
     hantCopy: {
-      title: `${item.title}全文（注音版）｜${full}${parts} 附注音、拼音，跟着念`,
-      description: `${full}全文${size}，每个字都标了注音，也能换成拼音或只看字。打开「听我念」自己出声念，念到哪一句、页面就走到哪一句；也能自动往下走或手动翻页，可配木鱼或佛乐。声音只在手机上识别，不上传。`,
+      title: hantTitle,
+      description: hantMetaDescription,
       heading: `${item.title}全文（注音版）`,
       summary: `${full}全文${size}，每个字都标了注音，也可以改成拼音或只看字。按「开始」自己出声念，念到哪一句就亮到哪一句；不方便出声时可以让它自动往下走，或手动翻页。`,
       leadLink: leadLink && { ...leadLink, label: `想听女声读诵、看诵经影片：${jingTitle}读诵页 →` },

@@ -44,7 +44,12 @@ function getPageConfig(pagePath) {
   return { changefreq: 'weekly', priority: '0.80' }
 }
 
-const pages = getStaticPages().map((page) => ({
+// 财神方位、入宅吉日的日期页（/caishen-fangwei/2026-12-01/、/ruzhai-jiri/2026-12/ 等）
+// 页面照常生成、不加 noindex，只是不放进 sitemap；两个栏目的主页保留。
+// 繁体网址由简体推出来，这里过滤一次，两种都会拿掉。每天的自动重建也走这里，不会再加回来。
+const isDatedPage = (p) => /^\/(caishen-fangwei|ruzhai-jiri)\/[^/]+/.test(p)
+
+const pages = getStaticPages().filter((page) => !isDatedPage(page.path)).map((page) => ({
   url: page.path,
   ...getPageConfig(page.path),
 }))
