@@ -28,10 +28,6 @@ import { track } from '../utils/analytics.js'
 const route = useRoute()
 
 const ancestor = computed(() => ANCESTORS.find(a => a.slug === route.params.slug))
-const nextAncestor = computed(() => {
-  const index = ANCESTORS.findIndex((item) => item.slug === route.params.slug)
-  return ANCESTORS[(index + 1) % ANCESTORS.length]
-})
 
 // 提交成功后停在本页展示回向确认，而不是直接跳回列表
 const submitted = ref(null)
@@ -304,11 +300,11 @@ async function onSubmit(payload) {
 }
 
 // 顶部导航与提交后面板共用同一组按钮
+// 2026-12-04 David：每个人要祭的先人不一样，不放「进入下一页：某某」，只给回祭祀首页、回主页、去祈福
 const doneActions = computed(() => {
-  const next = nextAncestor.value
   return [
-    { label: '返回首页', to: '/' },
-    ...(next ? [{ label: `进入下一页：${next.name}`, to: `/ancestor/${next.slug}/`, primary: true }] : []),
+    { label: '返回祭祀首页', to: '/ancestors/', primary: true },
+    { label: '返回主页', to: '/' },
     { label: '进入祈福', to: { path: '/', hash: '#blessing-pool-title' } },
   ]
 })
