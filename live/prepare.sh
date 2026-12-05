@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 把网站上的横屏诵经视频做成 9:16 竖屏循环素材（模糊背景 + 标题 + 网址），
+# 把网站上的横屏诵经视频做成 9:16 竖屏循环素材（模糊背景 + 标题 + 网址）；streams.conf 第 6 列写 h 的直接出 1280x720 横版全屏，
 # 每一路直播一个文件：$LIVE_HOME/media/<名称>.mp4
 #
 # 用法：
@@ -42,7 +42,7 @@ esc() { # 文字放在单引号里，只需处理单引号本身
 }
 
 build_one() {
-  local name="$1" title="$2" sub="$3" path="$4" sources="$5"
+  local name="$1" title="$2" sub="$3" path="$4" sources="$5" layout="${6:-v}"
   local work="$LIVE_HOME/work/$name" out="$LIVE_HOME/media/$name.mp4"
   mkdir -p "$work" "$LIVE_HOME/media" "$LIVE_HOME/cache"
   echo "== $name：$title"
@@ -70,6 +70,27 @@ build_one() {
   vf+="drawtext=font='$font':expansion=none:text='$t3':fontsize=30:fontcolor=white@0.92:x=(w-text_w)/2:y=$((H - 330)),"
   vf+="drawtext=font='$font':expansion=none:text='$t4':fontsize=32:fontcolor=0xF5D27A:x=(w-text_w)/2:y=$((H - 270)):shadowcolor=black@0.7:shadowx=2:shadowy=2,"
   vf+="format=yuv420p[v]"
+  local vb="$VBITRATE" buf=3600k
+  if [[ "$layout" == h ]]; then
+    # 横版全屏（2026-12-05 David：直播改全屏横版，不再竖屏套横屏）。画面文字已在素材里做好，这里只缩放到 1280x720。
+    vf="[0:v]fps=$FPS,scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,format=yuv420p[v]"
+    vb=2500k; buf=5000k
+  fi
+
+  if [[ "$layout" == hloop ]]; then
+    # 横版循环画面 + 唱诵音频：素材写「画面.mp4,音频.mp3」。画面已在本机做好 1280x720、关键帧 2 秒、文字烧在画面里，
+    # 这里不重新压画面（单核 VPS 也很快），只把画面循环铺满音频长度，音频做响度统一。
+    IFS=',' read -r -a items <<< "$sources"
+    local vsrc="$LIVE_HOME/cache/$(basename "${items[0]}")" asrc="$LIVE_HOME/cache/$(basename "${items[1]}")"
+    fetch "${items[0]}" "$vsrc"; fetch "${items[1]}" "$asrc"
+    local adur; adur="$(ffprobe -v error -show_entries format=duration -of default=nw=1:nk=1 "$asrc")"
+    ffmpeg -nostdin -hide_banner -loglevel error -y -stream_loop -1 -i "$vsrc" -i "$asrc"       -map 0:v -map 1:a -c:v copy -af "loudnorm=I=-16:TP=-1.5:LRA=11,aresample=44100" -ac 2 -c:a aac -b:a 128k -ar 44100       -t "$adur" -movflags +faststart "$out.part.mp4"
+    mv "$out.part.mp4" "$out"
+    local d; d="$(ffprobe -v error -show_entries format=duration -of default=nw=1:nk=1 "$out")"
+    printf '   完成：%s（一轮 %.0f 分钟）
+' "$out" "$(echo "$d / 60" | bc -l)"
+    return
+  fi
 
   local list="$work/list.txt" i=0
   : > "$list"
@@ -84,7 +105,7 @@ build_one() {
       ffmpeg -nostdin -hide_banner -loglevel error -y -i "$src" \
         -filter_complex "$vf" -map '[v]' -map '0:a:0' \
         -af "loudnorm=I=-16:TP=-1.5:LRA=11,aresample=44100" -ac 2 \
-        -c:v libx264 -preset "$PRESET" -profile:v high -b:v "$VBITRATE" -maxrate "$VBITRATE" -bufsize 3600k \
+        -c:v libx264 -preset "$PRESET" -profile:v high -b:v "$vb" -maxrate "$vb" -bufsize "$buf" \
         -g "$GOP" -keyint_min "$GOP" -sc_threshold 0 -r "$FPS" \
         -c:a aac -b:a 128k -ar 44100 \
         "$seg.part.mp4"
@@ -102,11 +123,11 @@ build_one() {
 target="${1:-}"
 [[ -n "$target" ]] || die "用法：$0 <名称|all>，名称见 streams.conf"
 found=0
-while IFS='|' read -r name title sub path sources; do
+while IFS='|' read -r name title sub path sources layout; do
   [[ -z "$name" || "$name" == \#* ]] && continue
   if [[ "$target" == all || "$target" == "$name" ]]; then
     found=1
-    build_one "$name" "$title" "$sub" "$path" "$sources"
+    build_one "$name" "$title" "$sub" "$path" "$sources" "${layout:-v}"
   fi
 done < "$CONF"
 [[ $found == 1 ]] || die "streams.conf 里没有 $target"
