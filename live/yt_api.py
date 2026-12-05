@@ -216,6 +216,19 @@ def cmd_new_broadcast(name):
     print(bid)
 
 
+def cmd_new_stream(label):
+    """新建一个推流密钥（直播流），打印「密钥 流id」。新开一路直播时用一次，把密钥写进 <名称>.env 的 STREAM_KEY。"""
+    cfg = load_oauth()
+    auth = {"Authorization": f"Bearer {access_token(cfg)}"}
+    body = {"snippet": {"title": label[:128]},
+            "cdn": {"ingestionType": "rtmp", "resolution": "variable", "frameRate": "variable"},
+            "contentDetails": {"isReusable": True}}
+    code, b = http("POST", f"{API}/liveStreams?part=snippet,cdn,contentDetails", body, auth)
+    if code not in (200, 201):
+        sys.exit(f"建推流密钥失败（{code}）：{b}")
+    print(b["cdn"]["ingestionInfo"]["streamName"], b["id"])
+
+
 def cmd_chat(name, bid):
     """直播开播后往聊天室发留言：/etc/fopusha-live/<名称>.chat，每行一条（每条最多 200 字）。"""
     lines = [l.strip() for l in read_text(os.path.join(CONF_DIR, f"{name}.chat")).splitlines() if l.strip()]
@@ -318,6 +331,8 @@ def main():
         cmd_auth()
     elif len(sys.argv) >= 4 and sys.argv[1] == "chat":
         cmd_chat(sys.argv[2], sys.argv[3])
+    elif len(sys.argv) >= 3 and sys.argv[1] == "new-stream":
+        cmd_new_stream(sys.argv[2])
     elif len(sys.argv) >= 3 and sys.argv[1] == "new-broadcast":
         cmd_new_broadcast(sys.argv[2])
     elif len(sys.argv) >= 4 and sys.argv[1] == "bless":
