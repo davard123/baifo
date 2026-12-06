@@ -274,7 +274,7 @@ const {createCanvas}=require('@napi-rs/canvas');
 const FX=require("effects.cjs"),R1=require("responses-a1-a4.cjs"),R2=require("responses-a5-a6-a8.cjs"),B=require("rig-motion.cjs"),specs=require("specs.cjs");
 Object.assign(B.cfg,{poseTransform:[33.44,20,1605.12,903.36],mouth:[842.72,483.68]});
 const clamp=x=>Math.max(0,Math.min(1,x)),ease=x=>{x=clamp(x);return x*x*x*(x*(x*6-15)+10)},mix=(a,b,u)=>a+(b-a)*u;
-function motionState(t){const amount=ease((t-.68)/.64)*(1-ease((t-1.45)/1.21));return{amount,scale:1+.72*amount,blur:1.3*amount}}
+function motionState(t){const amount=ease((t-.68)/.64)*(1-ease((t-1.45)/1.21));return{amount,scale:1+.1*amount,blur:.4*amount}}
 function effectState(t){return{env:ease((t-.015)/.28)*(1-ease((t-2.05)/.70)),ft:2.8+7.2*ease((t-.06)/.74),rt:Math.min(3.8,t*1.6),mist:t+1.65}}
 function cameraState(t){const keys=[[1.28,0],[1.32,5],[1.365,-2.5],[1.415,.8],[1.48,0]];if(t<=1.28||t>=1.48)return{dx:0,dy:0,overscan:1};let k=0;while(t>keys[k+1][0])k++;const[a,x]=keys[k],[b,y]=keys[k+1],dx=mix(x,y,ease((t-a)/(b-a)));return{dx,dy:0,overscan:1+Math.abs(dx)/480*1.4}}
 function gripBlend(t){return ease((t-.18)/.36)*(1-ease((t-2.05)/.56))}
