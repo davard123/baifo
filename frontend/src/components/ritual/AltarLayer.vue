@@ -22,12 +22,6 @@ const figuresShown = computed(() => props.ritual.state.bowRun > 0)
     <!-- 点灯后整个供台被暖光照亮 -->
     <div class="altar-glow" :class="{ on: done('light') }"></div>
 
-    <!-- 绕佛：金色光环环绕三圈 -->
-    <div v-if="ritual.state.circleRun" :key="`circle-${ritual.state.circleRun}`" class="halo-orbit">
-      <span class="halo-ring"></span>
-      <span class="halo-dot"></span>
-    </div>
-
     <div class="altar">
       <!-- 后排：花瓶 / 烛台 / 香炉 / 烛台 / 花瓶 -->
       <div class="item vase vase--l" :class="{ shown: done('flower') }">
@@ -391,42 +385,6 @@ const figuresShown = computed(() => props.ritual.state.bowRun > 0)
   animation-delay: calc(1.2s + var(--i) * 0.37s);
 }
 
-/* ── 绕佛光环 ── */
-.halo-orbit {
-  position: absolute;
-  left: 50%;
-  top: 40%;
-  width: min(62cqw, 70cqh);
-  aspect-ratio: 1.15;
-  transform: translate(-50%, -50%);
-  animation: orbit-fade 7.8s ease forwards;
-}
-.halo-ring {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  border: calc(var(--u) * 0.25) solid rgba(255, 214, 130, 0.45);
-  box-shadow: 0 0 calc(var(--u) * 3) rgba(255, 200, 100, 0.35), inset 0 0 calc(var(--u) * 3) rgba(255, 200, 100, 0.25);
-}
-.halo-dot {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  animation: orbit-spin 2.4s linear 3;
-}
-.halo-dot::before {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: calc(var(--u) * -1.2);
-  width: calc(var(--u) * 2.4);
-  height: calc(var(--u) * 2.4);
-  transform: translateX(-50%);
-  border-radius: 50%;
-  background: radial-gradient(circle, #fff7d6, #ffc95a 45%, transparent 72%);
-  box-shadow: 0 0 calc(var(--u) * 3) #ffcf6b;
-}
-
 /* ── 跪拜的人 ── */
 .worshipper {
   position: absolute;
@@ -530,20 +488,11 @@ const figuresShown = computed(() => props.ritual.state.bowRun > 0)
   42%, 72% { opacity: 1; }
   84%, 100% { opacity: 0; }
 }
-@keyframes orbit-spin {
-  to { transform: rotate(360deg); }
-}
-@keyframes orbit-fade {
-  0% { opacity: 0; }
-  8%, 88% { opacity: 1; }
-  100% { opacity: 0; }
-}
 
 /* 手机竖屏：横向空间紧，整体放大，人物跪在最前面可以挡住部分后排花瓶 */
 @container (max-aspect-ratio: 4 / 5) {
   .altar,
   .worshipper,
-  .halo-orbit,
   .altar-glow {
     --u: min(1cqh, 1cqw);
   }

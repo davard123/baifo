@@ -3,6 +3,7 @@ import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import FopushaDedication from '../vendor/dedication-v10/runtime.js'
 import { createDedicationSound } from '../utils/dedicationSound.js'
 import AltarLayer from './ritual/AltarLayer.vue'
+import CircumambulateLayer from './ritual/CircumambulateLayer.vue'
 
 const props = defineProps({
   buddha: Object,
@@ -162,6 +163,7 @@ const stageImageStyle = computed(() => {
     </div>
 
     <AltarLayer :ritual="ritual" mode="buddha" />
+    <CircumambulateLayer :run="ritual.state.circleRun" />
 
     <div class="stage-label" :class="{ faded: ritual.anyDone.value }">{{ buddha.title }}<span v-if="look.mudra" class="stage-mudra">{{ look.mudra }}：{{ look.mudraNote }}</span></div>
     </div>
