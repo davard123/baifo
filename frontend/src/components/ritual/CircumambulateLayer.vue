@@ -1,6 +1,6 @@
 <script setup>
-// 绕佛三匝：一队手持灯光的行者沿佛座外的椭圆地面轨道右绕（从上往下看顺时针，佛在行者右手边）。
-// 绕到前面的灯画在佛像之上、变大变亮；绕到后面的画在佛像之下、变小变暗，被佛像挡住，看上去是真的绕着佛走。
+// 绕佛三匝：一队提灯的小沙弥（图 /ritual/monk-walk.webp，原图朝右走）沿佛座外的椭圆地面轨道右绕（从上往下看顺时针，佛在行者右手边）。
+// 绕到前面的画在佛像之上、变大变亮；绕到后面的画在佛像之下、变小变暗，被佛像挡住，看上去是真的绕着佛走。
 // 两块画布：back 放在佛像下面（z-index 1），front 放在佛像上面（z-index 5）。
 // 2026-12-06 David：原来只是画一个平面圆圈，看不出是绕佛三匝。
 import { onBeforeUnmount, ref, watch } from 'vue'
@@ -16,8 +16,16 @@ const lapVisible = ref(false)
 
 const LAPS = 3
 const LAP_MS = 3600 // 每一匝的时长
-const WALKERS = 7 // 队伍里几盏灯
-const GAP = 0.3 // 相邻两盏灯相隔的角度（弧度）
+const WALKERS = 5 // 队伍里几位小沙弥
+const GAP = 0.42 // 相邻两位相隔的角度（弧度）
+// 灯笼在图里的位置（占图宽、图高的比例），光晕叠在这里
+const LANTERN = { x: 0.69, y: 0.28 }
+
+let monkImg = null
+if (typeof Image !== 'undefined') {
+  monkImg = new Image()
+  monkImg.src = '/ritual/monk-walk.webp'
+}
 const TAU = Math.PI * 2
 const LAP_NAMES = ['一', '二', '三']
 
@@ -38,8 +46,56 @@ function sizeCanvas(c) {
   return { ctx, w, h }
 }
 
-// 轨道：圆心在莲座高度，横向包住佛像，竖向压扁成透视的地面椭圆
-function geometry(w, h) {
+// 轨道：贴住佛座最底下，横向包住佛像，竖向压扁成透视的地面椭圆。
+// 每尊佛像图大小、位置都不一样，按佛像图实际显示出来的范围算（object-fit: contain、靠上对齐）。
+// 佛像图四周常有透明边：量一次图里不透明部分的范围（占整图的比例），按图缓存
+const boundsCache = new Map()
+function opaqueBounds(img) {
+  const key = img.currentSrc || img.src
+  if (boundsCache.has(key)) return boundsCache.get(key)
+  let r = { l: 0, r: 1, b: 1 }
+  try {
+    const W = 200
+    const H = Math.round((W * img.naturalHeight) / img.naturalWidth)
+    const c = document.createElement('canvas')
+    c.width = W
+    c.height = H
+    const x = c.getContext('2d', { willReadFrequently: true })
+    x.drawImage(img, 0, 0, W, H)
+    const d = x.getImageData(0, 0, W, H).data
+    let minX = W, maxX = -1, maxY = -1
+    for (let y = 0; y < H; y++) {
+      for (let i = 0; i < W; i++) {
+        if (d[(y * W + i) * 4 + 3] > 40) {
+          if (i < minX) minX = i
+          if (i > maxX) maxX = i
+          maxY = y
+        }
+      }
+    }
+    if (maxX >= 0) r = { l: minX / W, r: (maxX + 1) / W, b: (maxY + 1) / H }
+  } catch {
+    /* 读不了像素就按整图算 */
+  }
+  boundsCache.set(key, r)
+  return r
+}
+
+function geometry(canvas, w, h) {
+  const img = canvas.parentElement?.querySelector('.buddha-img')
+  if (img && img.complete && img.naturalWidth) {
+    const c = canvas.getBoundingClientRect()
+    const b = img.getBoundingClientRect()
+    const k = Math.min(b.width / img.naturalWidth, b.height / img.naturalHeight)
+    const dw = img.naturalWidth * k
+    const dh = img.naturalHeight * k
+    const ob = opaqueBounds(img)
+    const left = b.left - c.left + (b.width - dw) / 2
+    const fw = dw * (ob.r - ob.l) // 佛像实际宽度
+    const bottom = b.top - c.top + dh * ob.b // 佛座最底下
+    const rx = Math.min(w * 0.47, Math.max(fw * 0.9, dh * ob.b * 0.42))
+    return { cx: left + dw * ((ob.l + ob.r) / 2), cy: Math.min(h * 0.9, bottom - dh * 0.015), rx, ry: rx * 0.2 }
+  }
   const portrait = w / h < 0.8
   const rx = portrait ? w * 0.46 : Math.min(w * 0.42, h * 0.5)
   return { cx: w / 2, cy: h * (portrait ? 0.66 : 0.7), rx, ry: rx * 0.2 }
@@ -63,39 +119,57 @@ function drawPath(ctx, g, front, alpha) {
   ctx.restore()
 }
 
-function drawLamp(ctx, p, unit, alpha) {
-  const s = 0.55 + 0.45 * p.depth // 越靠前越大
-  const a = alpha * (0.45 + 0.55 * p.depth) // 越靠后越暗
-  const r = unit * 1.5 * s
-  // 地上的光晕
+function drawMonk(ctx, p, w, h, unit, alpha, a) {
+  const s = 0.6 + 0.4 * p.depth // 越靠前越大
+  const light = 0.55 + 0.45 * p.depth // 越靠后越暗
+  // 脚下一小片暖光
   ctx.save()
   ctx.translate(p.x, p.y)
-  ctx.scale(1, 0.35)
-  const pool = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 3.2)
-  pool.addColorStop(0, `rgba(255, 190, 90, ${0.35 * a})`)
+  ctx.scale(1, 0.3)
+  const pr = unit * 6 * s
+  const pool = ctx.createRadialGradient(0, 0, 0, 0, 0, pr)
+  pool.addColorStop(0, `rgba(255, 190, 90, ${0.32 * alpha * light})`)
   pool.addColorStop(1, 'rgba(255, 190, 90, 0)')
   ctx.fillStyle = pool
   ctx.beginPath()
-  ctx.arc(0, 0, r * 3.2, 0, TAU)
+  ctx.arc(0, 0, pr, 0, TAU)
   ctx.fill()
   ctx.restore()
-  // 手持的灯：在地面上方一点
-  const y = p.y - unit * 3.2 * s
-  const glow = ctx.createRadialGradient(p.x, y, 0, p.x, y, r * 2.6)
-  glow.addColorStop(0, `rgba(255, 247, 214, ${a})`)
-  glow.addColorStop(0.35, `rgba(255, 201, 90, ${0.85 * a})`)
+
+  const ready = monkImg && monkImg.complete && monkImg.naturalWidth > 0
+  const mh = Math.min(h * 0.16, w * 0.2) * s // 小沙弥身高
+  const mw = ready ? (mh * monkImg.naturalWidth) / monkImg.naturalHeight : mh * 0.63
+  // 横向移动方向：x = cos(a)，往左走（佛前）时把图左右翻过来
+  const flip = -Math.sin(a) < 0
+  // 走路时身体一起一伏、微微晃
+  const step = a * 9
+  const bob = Math.abs(Math.sin(step)) * mh * 0.025
+  const sway = Math.sin(step) * 0.025
+
+  ctx.save()
+  ctx.globalAlpha = alpha
+  ctx.translate(p.x, p.y - bob)
+  ctx.rotate(sway)
+  ctx.scale(flip ? -1 : 1, 1)
+  if (ready) {
+    ctx.filter = light < 0.99 ? `brightness(${light.toFixed(2)})` : 'none'
+    ctx.drawImage(monkImg, -mw / 2, -mh, mw, mh)
+    ctx.filter = 'none'
+  }
+  // 灯笼的光晕
+  const lx = (LANTERN.x - 0.5) * mw
+  const ly = -mh * (1 - LANTERN.y)
+  const lr = mh * 0.35
+  const glow = ctx.createRadialGradient(lx, ly, 0, lx, ly, lr)
+  glow.addColorStop(0, `rgba(255, 244, 214, ${0.75 * light})`)
+  glow.addColorStop(0.3, `rgba(255, 196, 110, ${0.45 * light})`)
   glow.addColorStop(1, 'rgba(255, 170, 60, 0)')
+  ctx.globalCompositeOperation = 'lighter'
   ctx.fillStyle = glow
   ctx.beginPath()
-  ctx.arc(p.x, y, r * 2.6, 0, TAU)
+  ctx.arc(lx, ly, lr, 0, TAU)
   ctx.fill()
-  // 灯和地面之间一道很淡的光，像提灯的人影
-  ctx.strokeStyle = `rgba(255, 214, 140, ${0.22 * a})`
-  ctx.lineWidth = Math.max(1, r * 0.5)
-  ctx.beginPath()
-  ctx.moveTo(p.x, y + r)
-  ctx.lineTo(p.x, p.y)
-  ctx.stroke()
+  ctx.restore()
 }
 
 function frame(now) {
@@ -105,7 +179,7 @@ function frame(now) {
   const back = sizeCanvas(b)
   const front = sizeCanvas(f)
   const { w, h } = front
-  const g = geometry(w, h)
+  const g = geometry(f, w, h)
   const unit = Math.min(w, h) / 100
 
   const total = LAPS * LAP_MS + WALKERS * GAP * (LAP_MS / TAU)
@@ -126,13 +200,13 @@ function frame(now) {
     const done = lead - i * GAP - end
     const la = done > 0 ? alpha * Math.max(0, 1 - done / 1.2) : alpha
     const enter = Math.min(1, (lead - i * GAP) / 0.6)
-    lamps.push({ p: point(g, a), alpha: la * enter })
+    lamps.push({ p: point(g, a), alpha: la * enter, a })
   }
   // 后面的先画、前面的后画
   lamps.sort((x, y) => x.p.depth - y.p.depth)
   for (const l of lamps) {
     if (l.alpha <= 0) continue
-    drawLamp(l.p.depth < 0.5 ? back.ctx : front.ctx, l.p, unit, l.alpha)
+    drawMonk(l.p.depth < 0.5 ? back.ctx : front.ctx, l.p, w, h, unit, l.alpha, l.a)
   }
 
   const lap = Math.min(LAPS, Math.floor(lead / TAU) + 1)
@@ -188,10 +262,9 @@ onBeforeUnmount(() => cancelAnimationFrame(raf))
 .circ--front { z-index: 5; }
 .circ-lap {
   position: absolute;
-  left: 50%;
+  right: 12px;
   top: 12px;
   z-index: 11;
-  transform: translateX(-50%);
   padding: 4px 14px;
   border-radius: 999px;
   border: 1px solid rgba(214, 170, 90, 0.6);
