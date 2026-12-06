@@ -193,7 +193,7 @@ useWakeLock()
     <div class="prayer-frame">
     <div class="prayer-layout" :class="{ 'drawer-open': drawerOpen }">
       <section class="stage-section card">
-        <PrayerStage ref="prayerStage" :buddha="buddha" :ritual="ritual" :blessing-id="blessingId" @blessing-end="onBlessingEnd" />
+        <PrayerStage ref="prayerStage" :buddha="buddha" :ritual="ritual" :blessing-id="blessingId" :wish-text="submitted?.wish || ''" @blessing-end="onBlessingEnd" />
         <InviteBanner
           v-if="invited && !inviteDismissed"
           kind="buddha"

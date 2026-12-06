@@ -4,17 +4,25 @@ import FopushaDedication from '../vendor/dedication-v10/runtime.js'
 import { createDedicationSound } from '../utils/dedicationSound.js'
 import AltarLayer from './ritual/AltarLayer.vue'
 import CircumambulateLayer from './ritual/CircumambulateLayer.vue'
+import DedicationShow from './ritual/DedicationShow.vue'
 
 const props = defineProps({
   buddha: Object,
   blessingId: { type: Number, default: 0 },
   ritual: { type: Object, required: true },
+  // 用户写的祈愿文字，回向时化成金字托在祥云上升起
+  wishText: { type: String, default: '' },
 })
 
 const emit = defineEmits(['blessing-end'])
 const canvasElement = ref(null)
 const imageElement = ref(null)
 const sceneElement = ref(null)
+const showElement = ref(null)
+// V10 每帧回报的时间和镜头，DedicationShow 用它让头光跟着佛像推镜头
+let v10State = { t: 0, camera: null }
+const getV10State = () => v10State
+const getImage = () => imageElement.value
 const blessingActive = ref(false)
 const effectError = ref(false)
 const sound = createDedicationSound()
@@ -45,6 +53,8 @@ function clearBlessing() {
   clearTimeout(watchdog)
   watchdog = null
   player?.stop()
+  showElement.value?.stop()
+  v10State = { t: 0, camera: null }
   sound.stop()
   blessingActive.value = false
   restoreScene()
@@ -76,6 +86,7 @@ function ensurePlayer() {
     // Canvas shakes itself once; mirror only its camera movement onto the DOM
     // background, altar and label. Reset before measuring the hidden image.
     onFrame: (time, camera) => {
+      v10State = { t: time, camera }
       sound.onFrame(time)
       if (!sceneElement.value) return
       const dx = camera.dx * canvasElement.value.width / 960
@@ -87,6 +98,9 @@ function ensurePlayer() {
   player.ready.catch(() => {})
   return player
 }
+// 回向组合动画（约 8 秒）：DedicationShow 掌握总时钟——
+// 0–2.5 秒心愿托云升起、飞进背光；2.15 秒起播 V10 佛像动作与莲花光效（音效峰值约在 3.4 秒），
+// 同时头光、身光亮起，光芒放射、整屏泛暖金；4.3 秒起花雨飘落、部分落到供台，7.3–8 秒淡出收尾。
 async function playBlessing() {
   clearBlessing()
   const token = generation
@@ -94,15 +108,30 @@ async function playBlessing() {
   if (motionQuery?.matches) { emit('blessing-end'); return }
   blessingActive.value = true
   sound.begin()
-  // Bound stalled asset loads / background tabs. The renderer owns the exact
-  // 3-second playback; this is only a recovery timeout, never a loop.
-  watchdog = setTimeout(() => finishBlessing(token, true), 10000)
+  // 资源卡住或切到后台时兜底收场；正常播放由动画自己结束，这里不循环
+  watchdog = setTimeout(() => finishBlessing(token, true), 14000)
+  const show = showElement.value
+  if (show) {
+    try {
+      const status = await show.play({ wish: props.wishText, onCue: () => startV10(token) })
+      if (token !== generation) return
+      if (status === 'completed') { finishBlessing(token); return }
+      if (status === 'cancelled') return
+      // 'error'：组合动画画不出来，退回只播 V10
+    } catch { /* 画布不可用：退回只播 V10 */ }
+    if (token !== generation) return
+  }
   try {
     const result = await ensurePlayer().playAfterSuccess()
     if (token === generation && result.status === 'completed') finishBlessing(token)
   } catch {
     finishBlessing(token, true)
   }
+}
+// 组合动画走到「佛光普照」时启动 V10；V10 自己失败不影响组合动画继续播完
+function startV10(token) {
+  if (token !== generation) return
+  try { ensurePlayer().playAfterSuccess().catch(() => {}) } catch { /* 静态佛像仍可用 */ }
 }
 onMounted(() => {
   motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -168,6 +197,7 @@ const stageImageStyle = computed(() => {
     <div class="stage-label" :class="{ faded: ritual.anyDone.value }">{{ buddha.title }}<span v-if="look.mudra" class="stage-mudra">{{ look.mudra }}：{{ look.mudraNote }}</span></div>
     </div>
     <canvas ref="canvasElement" class="dedication-canvas" aria-hidden="true"></canvas>
+    <DedicationShow ref="showElement" :get-image="getImage" :get-v10="getV10State" />
     <button type="button" class="sound-toggle" :aria-pressed="!soundMuted" :aria-label="soundMuted ? '开启回向音效' : '静音回向音效'" @click="toggleSound">
       {{ soundMuted ? '音效：关' : '音效：开' }}
     </button>
