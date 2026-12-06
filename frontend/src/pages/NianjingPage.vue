@@ -490,22 +490,53 @@ function timesCount(t) {
   const m = String(t || '').match(/([一二两三四五六七八九十])[遍称声]/)
   return m ? CN_NUM[m[1]] : 0
 }
+// 2026-12-05 David：念的时候可以自己改这一段念几遍（多念、少念都行），改过的记在这台手机上。
+// 记法：区间开头的字位置 + 开头几个字（经文改动后对不上就不用旧的）
+const REPEAT_KEY = 'nianjing:repeat:'
+const repeatEdits = ref({}) // key → { n, t }
+watch(
+  slug,
+  (sl) => {
+    try {
+      repeatEdits.value = JSON.parse(localStorage.getItem(REPEAT_KEY + sl) || '{}') || {}
+    } catch {
+      repeatEdits.value = {}
+    }
+  },
+  { immediate: true },
+)
+function saveRepeatEdits() {
+  try {
+    const v = repeatEdits.value
+    if (Object.keys(v).length) localStorage.setItem(REPEAT_KEY + slug.value, JSON.stringify(v))
+    else localStorage.removeItem(REPEAT_KEY + slug.value)
+  } catch {
+    /* 隐私模式存不了：这次打开有效 */
+  }
+}
 const repeatRanges = computed(() => {
   const ls = units.value.lines
+  const chars = units.value.chars
   const out = []
+  const add = (start, end, base) => {
+    if (end <= start || base <= 1) return
+    const key = String(start)
+    const t = chars.slice(start, start + 6).map((c) => c.ch).join('')
+    const e = repeatEdits.value[key]
+    const n = e && e.t === t ? e.n : base
+    out.push({ key, t, start, end, base, n })
+  }
   ls.forEach((l, i) => {
     // 篇的遍数：从这篇第一行到最后一行
     if (l.times && !l.isHeading && (i === 0 || ls[i - 1].isHeading || ls[i - 1].heading !== l.heading || ls[i - 1].times !== l.times)) {
-      const n = timesCount(l.times)
       let j = i
       while (j + 1 < ls.length && ls[j + 1].heading === l.heading) j += 1
-      if (n > 1) out.push({ start: l.start, end: ls[j].end, n })
+      add(l.start, ls[j].end, timesCount(l.times))
     }
     // 单句的遍数：这一行
-    const n = timesCount(l.lineTimes)
-    if (n > 1) out.push({ start: l.start, end: l.end, n })
+    add(l.start, l.end, timesCount(l.lineTimes))
   })
-  return out.filter((r) => r.end > r.start)
+  return out
 })
 const repeatDone = ref({}) // 区间 start → 已经念完几遍
 let repeating = false
@@ -535,7 +566,32 @@ const repeatNow = computed(() => {
   const hits = repeatRanges.value.filter((r) => c >= r.start && c < r.end)
   if (!hits.length) return null
   const r = hits.reduce((a, b) => (b.end - b.start < a.end - a.start ? b : a))
-  return { k: (repeatDone.value[r.start] || 0) + 1, n: r.n }
+  const k = Math.min((repeatDone.value[r.start] || 0) + 1, r.n)
+  return { k, n: r.n, base: r.base, key: r.key, t: r.t }
+})
+// 点「第几遍」：弹出 − / + 改这一段念几遍
+const repEdit = ref(null) // { x, y }
+function openRepEdit() {
+  repEdit.value = lastPt ? { ...lastPt } : { x: 200, y: 120 }
+}
+function setRepeat(n) {
+  const r = repeatNow.value
+  if (!r) return
+  const v = Math.max(1, Math.min(21, n))
+  const next = { ...repeatEdits.value }
+  if (v === r.base) delete next[r.key]
+  else next[r.key] = { n: v, t: r.t }
+  repeatEdits.value = next
+  saveRepeatEdits()
+}
+watch(repeatNow, (r) => {
+  if (!r) repEdit.value = null
+})
+const repEditStyle = computed(() => {
+  const t = repEdit.value
+  if (!t) return {}
+  const w = typeof window !== 'undefined' ? window.innerWidth : 400
+  return { left: `${Math.min(Math.max(t.x, 130), w - 130)}px`, top: `${t.y + 22}px` }
 })
 
 // ── 书页：直接跳到第几页 ──
@@ -651,7 +707,7 @@ onBeforeUnmount(() => {
       <router-link to="/nianjing/" class="nj-back" aria-label="返回经目">‹ 经目</router-link>
       <h1 class="nj-title">{{ heading }}</h1>
       <!-- 卡拉OK 的品名旁已有「第几遍」；提词器在顶栏显示（顶栏挤，这时不显示百分比） -->
-      <span v-if="reading && repeatNow && view !== 'karaoke'" class="nj-rep nj-rep--bar" aria-live="polite">第 {{ repeatNow.k }}/{{ repeatNow.n }} 遍</span>
+      <button v-if="reading && repeatNow && view !== 'karaoke'" type="button" class="nj-rep nj-rep--bar" aria-live="polite" title="点这里改念几遍" @click="openRepEdit">第 {{ repeatNow.k }}/{{ repeatNow.n }} 遍 ▾</button>
       <span v-else-if="reading" class="nj-pct" aria-label="进度">{{ progressPct }}%</span>
       <button v-if="reading" type="button" class="nj-tocbtn" :aria-expanded="showNav" @click="showNav = true; showSettings = false">目录</button>
       <div class="nj-viewtoggle" role="group" aria-label="显示方式">
@@ -672,7 +728,7 @@ onBeforeUnmount(() => {
         </div>
         <div class="nj-kline">
           <SutraHeader v-if="showKHeader" :header="header" :note="headerNote" :intro="headerIntro" class="nj-kheader" />
-          <p v-if="curHeading && !curSeg?.head" class="nj-heading">{{ curHeading }}<span v-if="curTimes" class="nj-times">（{{ curTimes }}）</span><span v-if="repeatNow" class="nj-rep">第 {{ repeatNow.k }}/{{ repeatNow.n }} 遍</span></p>
+          <p v-if="curHeading && !curSeg?.head" class="nj-heading">{{ curHeading }}<span v-if="curTimes" class="nj-times">（{{ curTimes }}）</span><button v-if="repeatNow" type="button" class="nj-rep" title="点这里改念几遍" @click="openRepEdit">第 {{ repeatNow.k }}/{{ repeatNow.n }} 遍 ▾</button></p>
           <p class="nj-k nj-k--prev"><SutraSeg v-if="prevSeg" :seg="prevSeg" :cursor="Infinity" @pick="pick" /></p>
           <p class="nj-k nj-k--cur"><SutraSeg v-if="curSeg" :seg="curSeg" :cursor="cursorFor(curSeg)" @pick="pick" /></p>
           <p class="nj-k nj-k--next"><SutraSeg v-if="nextSeg" :seg="nextSeg" :cursor="-1" @pick="pick" /></p>
@@ -776,6 +832,20 @@ onBeforeUnmount(() => {
       <button type="button" class="primary" @click="nj.resume(); enterReading()">接着上次</button>
       <button type="button" @click="resumeAt = 0">从头念</button>
       <button type="button" @click="resumeAt = 0; showNav = true">选位置</button>
+    </div>
+
+    <!-- 改这一段念几遍 -->
+    <div v-if="repEdit && repeatNow" class="nj-repedit-mask" @click.self="repEdit = null">
+      <div class="nj-repedit" :style="repEditStyle" role="dialog" aria-label="这一段念几遍">
+        <p>这一段念几遍</p>
+        <div class="nj-repedit__row">
+          <button type="button" aria-label="少念一遍" :disabled="repeatNow.n <= 1" @click="setRepeat(repeatNow.n - 1)">−</button>
+          <b>{{ repeatNow.n }} 遍</b>
+          <button type="button" aria-label="多念一遍" :disabled="repeatNow.n >= 21" @click="setRepeat(repeatNow.n + 1)">＋</button>
+        </div>
+        <button v-if="repeatNow.n !== repeatNow.base" type="button" class="nj-repedit__reset" @click="setRepeat(repeatNow.base)">恢复经本上的 {{ repeatNow.base }} 遍</button>
+        <small v-else>经本上写的是 {{ repeatNow.base }} 遍</small>
+      </div>
     </div>
 
     <!-- 点了字以后在字旁边：从这里开始念 -->
@@ -921,7 +991,40 @@ onBeforeUnmount(() => {
 .nj-title { font-size: 1.1rem; margin: 0; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #5a2a1a; }
 .nj-pct { font-size: 0.85rem; color: #9a8a7a; }
 /* 要念几遍的篇：念到第几遍 */
-.nj-rep { margin-left: 0.4em; padding: 1px 8px; border-radius: 999px; background: #f1dfbf; color: #7a2a1c; font-size: 0.78rem; font-weight: 600; white-space: nowrap; font-family: 'Noto Sans SC', system-ui, sans-serif; }
+.nj-rep { margin-left: 0.4em; padding: 1px 8px; border: none; border-radius: 999px; background: #f1dfbf; color: #7a2a1c; font-size: 0.78rem; font-weight: 600; white-space: nowrap; font-family: 'Noto Sans SC', system-ui, sans-serif; cursor: pointer; }
+button.nj-rep { padding: 4px 10px; }
+/* 改念几遍的小框 */
+.nj-repedit-mask { position: fixed; inset: 0; z-index: 35; }
+.nj-repedit {
+  position: fixed;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: #fffaf2;
+  box-shadow: 0 14px 36px rgba(72, 42, 18, 0.28);
+  font-family: 'Noto Sans SC', system-ui, sans-serif;
+  color: #392b24;
+}
+.nj-repedit p { margin: 0; font-size: 0.85rem; color: #756558; }
+.nj-repedit small { color: #9a8a7a; font-size: 0.78rem; }
+.nj-repedit__row { display: flex; align-items: center; gap: 14px; }
+.nj-repedit__row b { min-width: 3.2em; text-align: center; font-size: 1.15rem; color: #7a2a1c; }
+.nj-repedit__row button {
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgba(178, 126, 54, 0.45);
+  border-radius: 50%;
+  background: #fffaf2;
+  color: #392b24;
+  font-size: 1.3rem;
+  cursor: pointer;
+}
+.nj-repedit__row button:disabled { opacity: 0.35; cursor: default; }
+.nj-repedit__reset { padding: 6px 12px; border: none; border-radius: 999px; background: #f1dfbf; color: #7a2a1c; font: inherit; font-size: 0.82rem; cursor: pointer; }
 .nj-viewtoggle { display: flex; gap: 4px; }
 .nj-viewtoggle button,
 .nj-chips button,
