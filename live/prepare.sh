@@ -73,7 +73,10 @@ build_one() {
   local vb="$VBITRATE" buf=3600k
   if [[ "$layout" == h ]]; then
     # 横版全屏（2026-12-05 David：直播改全屏横版，不再竖屏套横屏）。画面文字已在素材里做好，这里只缩放到 1280x720。
-    vf="[0:v]fps=$FPS,scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,format=yuv420p[v]"
+    # 网站素材多是 640x360，放大用 lanczos + 轻微锐化；右上角小字留网址。
+    vf="[0:v]fps=$FPS,scale=1280:720:force_original_aspect_ratio=decrease:flags=lanczos,pad=1280:720:(ow-iw)/2:(oh-ih)/2,unsharp=5:5:0.6:5:5:0,"
+    vf+="drawtext=font='$font':expansion=none:text='$t4':fontsize=26:fontcolor=0xF5D27A@0.9:x=w-text_w-28:y=22:shadowcolor=black@0.7:shadowx=2:shadowy=2,"
+    vf+="format=yuv420p[v]"
     vb=2500k; buf=5000k
   fi
 
