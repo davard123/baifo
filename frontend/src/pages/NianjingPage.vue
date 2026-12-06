@@ -7,6 +7,8 @@ import SutraLine from '../components/nianjing/SutraLine.vue'
 import SutraPage from '../components/nianjing/SutraPage.vue'
 import SutraSeg from '../components/nianjing/SutraSeg.vue'
 import SutraHeader from '../components/nianjing/SutraHeader.vue'
+import NianjingNav from '../components/nianjing/NianjingNav.vue'
+import { buildSearchIndex, buildSections, hitContext, linePreview, searchText, sectionIndexOf } from '../utils/nianjingNav.js'
 import { labelTokens, labelZhuyin, sourceNote } from '../data/nianjing.js'
 import { isHantPath, loadConverter } from '../i18n/hant.js'
 import { hantSutraText } from '../i18n/hantSutra.js'
@@ -42,7 +44,7 @@ watch(
 )
 
 const showSettings = ref(false)
-const showToc = ref(false)
+const showNav = ref(false)
 
 // ── 标音：注音 / 拼音 / 只看字（繁体、简体各记各的）──
 const RUBY_KEY = isHant ? 'nianjing:ruby:hant' : 'nianjing:ruby:hans'
@@ -141,15 +143,20 @@ const showKHeader = computed(() => !!header.value && segmentIndex.value === head
 // ── 提词器：整篇，当前行固定在屏幕上方约三分之一处 ──
 const promptBox = ref(null)
 let userScrollUntil = 0
+// 用户自己滑过提词器：阅读线旁边出「从这里开始」，点了从阅读线那一句开始
+const promptDetached = ref(false)
 function onPromptScroll() {
-  // 用户手动滑动后，几秒内不自动滚回去
+  // 手指/滚轮动过之后几秒内的滚动都是用户自己滑的（自动滚动这时不会动）
+  if (Date.now() < userScrollUntil && reading.value && view.value === 'prompt') promptDetached.value = true
 }
 function onPromptTouch() {
+  // 用户手动滑动后，几秒内不自动滚回去
   userScrollUntil = Date.now() + 4000
 }
 function scrollPromptToCurrent(smooth = true) {
   const box = promptBox.value
   if (!box || Date.now() < userScrollUntil) return
+  promptDetached.value = false
   const el = box.querySelector(`[data-line="${lineIndex.value}"]`)
   if (!el) return
   const top = el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - box.clientHeight / 3
@@ -319,41 +326,162 @@ function cursorFor(seg) {
   return cursor.value
 }
 
+// ── 点任意一个字：从那个字接着念；字旁边冒个小气泡「从这里开始念」，点了在状态栏说一声 ──
+const pickTip = ref(null) // { x, y, u }
+let lastPt = null
+let pickTimer = null
+function onPointer(e) {
+  lastPt = { x: e.clientX, y: e.clientY }
+}
 function pick(u) {
   nj.setCursor(u)
+  resumeAt.value = 0
+  clearTimeout(pickTimer)
+  if (!lastPt) return
+  pickTip.value = { ...lastPt, u }
+  pickTimer = setTimeout(() => (pickTip.value = null), 4000)
+}
+const pickTipStyle = computed(() => {
+  const t = pickTip.value
+  if (!t) return {}
+  const w = typeof window !== 'undefined' ? window.innerWidth : 400
+  const below = t.y < 90
+  return { left: `${Math.min(Math.max(t.x, 80), w - 80)}px`, top: `${below ? t.y + 28 : t.y - 50}px` }
+})
+function charsFrom(u, n = 8) {
+  const a = searchIndex.value?.dispArr || []
+  const s = a.slice(u, u + n).join('')
+  return s + (u + n < a.length ? '…' : '')
+}
+function confirmPick() {
+  const u = pickTip.value?.u
+  pickTip.value = null
+  clearTimeout(pickTimer)
+  if (u === undefined) return
+  nj.setCursor(u)
+  resumeAt.value = 0
+  flash(`从「${charsFrom(u)}」开始念${running.value ? '' : '，按「开始」往下走'}。`)
 }
 
-// ── 目录：每个品名/篇名（heading 变化处）一项，点了跳到那一行 ──
-const toc = computed(() => {
-  const out = []
-  let prev = ''
-  units.value.lines.forEach((l, i) => {
-    if (l.heading && l.heading !== prev) out.push({ line: i, heading: l.heading, times: l.times || '' })
-    prev = l.heading || prev
-  })
-  return out.length > 1 ? out : []
-})
-const curTocLine = computed(() => {
-  let cur = -1
-  for (const t of toc.value) if (t.line <= lineIndex.value) cur = t.line
-  return cur
-})
-function goToLine(i) {
-  showToc.value = false
+// 状态栏里临时说一句话（几秒后消失）
+const notice = ref('')
+let noticeTimer = null
+function flash(t) {
+  notice.value = t
+  clearTimeout(noticeTimer)
+  noticeTimer = setTimeout(() => (notice.value = ''), 5000)
+}
+
+// ── 目录：每个品名/篇名/咒名一项；没有的短经按段落自动分段（开头 8 个字当名字） ──
+const isLand = ref(false) // 横屏左右两栏（右边是书页）
+const sections = computed(() => buildSections(units.value.lines, blocks.value))
+const bookShown = computed(() => reading.value && isLand.value && pages.value.length > 0)
+function pageOf(u) {
+  const ps = pages.value
+  let i = 0
+  while (i + 1 < ps.length && ps[i + 1].start <= u) i += 1
+  return i
+}
+function whereOf(u) {
+  if (bookShown.value) return `第 ${pageOf(u) + 1} 页`
+  return `${total.value ? Math.round((u / total.value) * 100) : 0}%`
+}
+function sectionName(u) {
+  const sec = sections.value[sectionIndexOf(sections.value, u)]
+  return sec && !sec.auto ? tw(sec.label) : ''
+}
+const curSection = computed(() => sectionIndexOf(sections.value, Math.min(cursor.value, Math.max(0, total.value - 1))))
+const navItems = computed(() =>
+  sections.value.map((sec, k) => ({
+    key: sec.line,
+    label: sec.auto ? sec.label : tw(sec.label),
+    times: sec.times ? tw(sec.times) : '',
+    where: whereOf(sec.start),
+    on: k === curSection.value,
+    u: sec.start,
+  })),
+)
+// ── 搜索：打几个字（或拼音首字母）列出经文里的句子 ──
+const searchIndex = computed(() => (units.value.chars.length ? buildSearchIndex(units.value) : null))
+function searchSutra(q) {
+  const idx = searchIndex.value
+  if (!idx) return []
+  return searchText(idx, q).map((h) => ({
+    key: h.u,
+    u: h.u,
+    ...hitContext(idx, h),
+    where: [sectionName(h.u), whereOf(h.u)].filter(Boolean).join(' · '),
+  }))
+}
+// 跳到字位置 u：开始位置设到那一句开头（snap=false 时就设在 u，书页跳页用）
+function goTo(u, snap = true) {
+  showNav.value = false
   showSettings.value = false
-  nj.setCursor(units.value.lines[i]?.start ?? 0)
+  resumeAt.value = 0
+  pickTip.value = null
+  const i = nj.lineOf(u)
+  nj.setCursor(snap ? units.value.lines[i]?.start ?? u : u)
   nextTick(() => {
     if (!reading.value) {
-      // 全文：整页往下滚到这一品的品名
+      // 全文：整页往下滚到这一句（品名开头的话滚到品名）
       const el = document.querySelector(`.nj-prompt [data-line="${i}"]`)
       const hd = el?.closest('.nj-para, .nj-verse')?.previousElementSibling
-      const target = hd && hd.classList.contains('nj-hd') ? hd : el
+      const target = hd && hd.classList.contains('nj-hd') && el === el.closest('.nj-para, .nj-verse')?.querySelector('[data-line]') ? hd : el
       target?.scrollIntoView({ block: 'start' }) // 整页的滚动容器不一定是 window；留白见 .nj-full 的 scroll-margin-top
     } else {
       userScrollUntil = 0
       scrollPromptToCurrent(false)
     }
   })
+}
+
+// ── 进度滑杆：拖动时上面浮出那一句的开头和品名，松手跳过去 ──
+const seekU = ref(null)
+const seekMax = computed(() => Math.max(0, total.value - 1))
+const seekValue = computed(() => (seekU.value ?? Math.min(cursor.value, seekMax.value)))
+function onSeekInput(e) {
+  seekU.value = Number(e.target.value)
+}
+function onSeekCommit() {
+  if (seekU.value === null) return
+  const u = seekU.value
+  seekU.value = null
+  goTo(u)
+}
+const seekInfo = computed(() => {
+  const u = seekU.value
+  if (u === null) return null
+  const l = units.value.lines[nj.lineOf(u)]
+  return {
+    text: linePreview(l, 12),
+    where: [sectionName(u), whereOf(u)].filter(Boolean).join(' · '),
+    pct: seekMax.value ? (u / seekMax.value) * 100 : 0,
+  }
+})
+
+// ── 提词器「从这里开始」：阅读线（上方三分之一处）所在那一句 ──
+function startHere() {
+  const box = promptBox.value
+  if (!box) return
+  const y = box.getBoundingClientRect().top + box.clientHeight / 3
+  let best = null
+  let bestD = Infinity
+  for (const el of box.querySelectorAll('[data-line]')) {
+    for (const r of el.getClientRects()) {
+      const d = y < r.top ? r.top - y : y > r.bottom ? y - r.bottom : 0
+      if (d < bestD) {
+        bestD = d
+        best = el
+      }
+    }
+    if (bestD === 0) break
+  }
+  promptDetached.value = false
+  if (!best) return
+  const l = units.value.lines[+best.dataset.line]
+  if (!l) return
+  goTo(l.start)
+  flash(`从「${charsFrom(l.start)}」开始念${running.value ? '' : '，按「开始」往下走'}。`)
 }
 
 // ── 要念几遍的篇/句（「三遍」「合掌三称」）：念到末尾自动回到开头再念，念够遍数才往下走 ──
@@ -415,8 +543,11 @@ const pageInput = ref('')
 function jumpPage() {
   const n = parseInt(pageInput.value, 10)
   pageInput.value = ''
-  if (!Number.isFinite(n)) return
-  bookPage.value = Math.max(0, Math.min(pages.value.length - 1, n - 1))
+  if (!Number.isFinite(n) || !pages.value.length) return
+  const p = Math.max(0, Math.min(pages.value.length - 1, n - 1))
+  bookPage.value = p
+  // 开始位置也设到这一页第一个字
+  goTo(pages.value[p].start, false)
 }
 
 function toggleRun() {
@@ -445,6 +576,7 @@ const SIZES = [
 
 const status = computed(() => {
   if (voiceError.value) return voiceError.value
+  if (notice.value) return notice.value
   if (finished.value) return '念完了，随喜功德。'
   if (!running.value) return mode.value === 'voice' ? '点「开始」后对着手机念，念到哪里就走到哪里。' : ''
   if (mode.value === 'voice') {
@@ -474,7 +606,19 @@ onMounted(() => {
   )
 })
 onMounted(() => document.fonts?.addEventListener?.('loadingdone', invalidateMeasure))
+let landMq = null
+function syncLand() {
+  isLand.value = !!landMq?.matches
+}
+onMounted(() => {
+  landMq = window.matchMedia('(orientation: landscape) and (min-width: 700px)')
+  syncLand()
+  landMq.addEventListener?.('change', syncLand)
+})
 onBeforeUnmount(() => {
+  landMq?.removeEventListener?.('change', syncLand)
+  clearTimeout(pickTimer)
+  clearTimeout(noticeTimer)
   ro?.disconnect()
   clearTimeout(measureTimer)
   measureSeq += 1
@@ -502,17 +646,14 @@ onBeforeUnmount(() => {
   </main>
 
   <!-- 念经 -->
-  <main v-else class="nj-reader" :class="[`nj-view-${view}`, { 'nj-full': !reading }]" :style="{ '--nj-font': fontPx + 'px', '--nj-lh': lineH }">
+  <main v-else class="nj-reader" :class="[`nj-view-${view}`, { 'nj-full': !reading }]" :style="{ '--nj-font': fontPx + 'px', '--nj-lh': lineH }" @pointerdown.capture="onPointer">
     <header class="nj-bar">
       <router-link to="/nianjing/" class="nj-back" aria-label="返回经目">‹ 经目</router-link>
       <h1 class="nj-title">{{ heading }}</h1>
       <!-- 卡拉OK 的品名旁已有「第几遍」；提词器在顶栏显示（顶栏挤，这时不显示百分比） -->
       <span v-if="reading && repeatNow && view !== 'karaoke'" class="nj-rep nj-rep--bar" aria-live="polite">第 {{ repeatNow.k }}/{{ repeatNow.n }} 遍</span>
       <span v-else-if="reading" class="nj-pct" aria-label="进度">{{ progressPct }}%</span>
-      <button v-if="reading && toc.length" type="button" class="nj-tocbtn" :aria-expanded="showToc" @click="showToc = !showToc; showSettings = false">目录</button>
-      <div v-if="showToc && reading && toc.length" class="nj-toc nj-toc--top" role="dialog" aria-label="目录">
-        <button v-for="t in toc" :key="t.line" type="button" :class="{ on: t.line === curTocLine }" @click="goToLine(t.line)">{{ t.heading }}<small v-if="t.times">（{{ t.times }}）</small></button>
-      </div>
+      <button v-if="reading" type="button" class="nj-tocbtn" :aria-expanded="showNav" @click="showNav = true; showSettings = false">目录</button>
       <div class="nj-viewtoggle" role="group" aria-label="显示方式">
         <button type="button" :class="{ on: !reading }" @click="reading = false">全文</button>
         <button type="button" class="nj-vt-port" :class="{ on: reading && view === 'karaoke' }" @click="enterReading('karaoke')">卡拉OK</button>
@@ -580,6 +721,10 @@ onBeforeUnmount(() => {
         </template>
         <div class="nj-prompt__pad nj-prompt__pad--end"></div>
       </div>
+      <!-- 提词器滑过以后：阅读线旁边的「从这里开始」 -->
+      <div v-if="promptDetached && reading && view === 'prompt'" class="nj-here">
+        <button type="button" @click="startHere">从这里开始</button>
+      </div>
 
       <!-- 书页（横屏右栏） -->
       <div class="nj-pane nj-book" @touchstart.passive="onBookTouchStart" @touchend.passive="onBookTouchEnd">
@@ -627,9 +772,35 @@ onBeforeUnmount(() => {
     </nav>
 
     <div v-if="resumeAt > 0" class="nj-resume" role="dialog" aria-label="续读">
-      <span>上次念到第 {{ (units.lines[nj.lineOf(resumeAt)]?.dtext || units.lines[nj.lineOf(resumeAt)]?.text || '').slice(0, 8) }}…，接着念吗？</span>
-      <button type="button" class="primary" @click="nj.resume(); enterReading()">接着念</button>
+      <span>上次念到「{{ charsFrom(units.lines[nj.lineOf(resumeAt)]?.start ?? resumeAt) }}」，从哪里念？</span>
+      <button type="button" class="primary" @click="nj.resume(); enterReading()">接着上次</button>
       <button type="button" @click="resumeAt = 0">从头念</button>
+      <button type="button" @click="resumeAt = 0; showNav = true">选位置</button>
+    </div>
+
+    <!-- 点了字以后在字旁边：从这里开始念 -->
+    <button v-if="pickTip" type="button" class="nj-picktip" :style="pickTipStyle" @click="confirmPick">从这里开始念</button>
+
+    <NianjingNav v-if="showNav && meta" :items="navItems" :search="searchSutra" :hant="isHant" @go="goTo" @close="showNav = false" />
+
+    <!-- 进度滑杆：拖到哪里，松手就从那里开始 -->
+    <div v-if="meta && reading && total" class="nj-seek">
+      <div v-if="seekInfo" class="nj-seek__tip" :style="{ left: `clamp(124px, ${seekInfo.pct}%, calc(100% - 124px))` }">
+        <b>{{ seekInfo.text }}</b>
+        <small>{{ seekInfo.where }}</small>
+      </div>
+      <input
+        type="range"
+        min="0"
+        :max="seekMax"
+        step="1"
+        :value="seekValue"
+        aria-label="拖动跳到经文的某一处"
+        @input="onSeekInput"
+        @change="onSeekCommit"
+        @pointerup="onSeekCommit"
+        @touchend="onSeekCommit"
+      />
     </div>
 
     <p v-if="status" class="nj-status" :class="{ err: !!voiceError }" role="status">{{ status }}</p>
@@ -645,11 +816,8 @@ onBeforeUnmount(() => {
         <button type="button" aria-label="上一句" @click="nj.prevSegment()">‹</button>
         <button type="button" aria-label="下一句" @click="nj.nextSegment()">›</button>
       </div>
-      <button v-if="!reading && toc.length" type="button" class="nj-gear nj-tocbtn" :aria-expanded="showToc" @click="showToc = !showToc; showSettings = false">目录</button>
-      <button type="button" class="nj-gear" :class="{ 'nj-gear--after': !reading && toc.length }" :aria-expanded="showSettings" @click="showSettings = !showSettings; showToc = false">设置</button>
-      <div v-if="showToc && !reading && toc.length" class="nj-toc nj-toc--bottom" role="dialog" aria-label="目录">
-        <button v-for="t in toc" :key="t.line" type="button" :class="{ on: t.line === curTocLine }" @click="goToLine(t.line)">{{ t.heading }}<small v-if="t.times">（{{ t.times }}）</small></button>
-      </div>
+      <button v-if="!reading" type="button" class="nj-gear nj-tocbtn" :aria-expanded="showNav" @click="showNav = true; showSettings = false">目录</button>
+      <button type="button" class="nj-gear" :class="{ 'nj-gear--after': !reading }" :aria-expanded="showSettings" @click="showSettings = !showSettings">设置</button>
 
       <div v-if="showSettings" class="nj-settings">
         <div class="nj-row">
@@ -680,7 +848,7 @@ onBeforeUnmount(() => {
             <button v-for="s in SIZES" :key="s.key" type="button" :class="{ on: fontSize === s.key }" @click="fontSize = s.key">{{ s.label }}</button>
           </div>
         </div>
-        <p class="nj-note">点经文里任意一个字，就从那个字接着念。「听我念」的声音只在手机上识别，不会上传。</p>
+        <p class="nj-note">点经文里任意一个字，就从那个字接着念；「目录」里可以搜经文、跳到哪一品。「听我念」的声音只在手机上识别，不会上传。</p>
         <p v-if="jingLink" class="nj-note"><router-link :to="jingLink.to">{{ jingLink.label }}</router-link></p>
       </div>
     </footer>
@@ -782,6 +950,7 @@ onBeforeUnmount(() => {
 .nj-empty { padding: 40px 20px; }
 
 .nj-stage {
+  position: relative;
   flex: 1;
   min-height: 0;
   display: flex;
@@ -979,37 +1148,6 @@ onBeforeUnmount(() => {
 .nj-gear--after { margin-left: 0; }
 .nj-tocbtn { font: inherit; font-family: 'Noto Sans SC', system-ui, sans-serif; font-size: 0.9rem; padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(178, 126, 54, 0.4); background: #fffaf2; color: #392b24; cursor: pointer; white-space: nowrap; }
 .nj-tocbtn[aria-expanded='true'] { background: #f1dfbf; }
-/* 目录：品名一项一个按钮，可滚动 */
-.nj-toc {
-  position: absolute;
-  z-index: 7;
-  width: min(94vw, 380px);
-  max-height: min(60vh, 520px);
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  padding: 8px;
-  border-radius: 16px;
-  background: #fffaf2;
-  box-shadow: 0 16px 40px rgba(72, 42, 18, 0.22);
-  font-family: 'Noto Sans SC', system-ui, sans-serif;
-}
-.nj-toc--top { right: 8px; top: calc(100% + 4px); }
-.nj-toc--bottom { right: 8px; bottom: calc(100% + 6px); }
-.nj-toc button {
-  font: inherit;
-  text-align: left;
-  padding: 9px 12px;
-  border: none;
-  border-radius: 10px;
-  background: none;
-  color: #392b24;
-  font-size: 0.95rem;
-  cursor: pointer;
-}
-.nj-toc button + button { border-top: 1px solid rgba(122, 86, 51, 0.1); }
-.nj-toc button.on { background: #f6e8cf; color: #7a2a1c; font-weight: 600; }
-.nj-toc small { margin-left: 0.3em; color: #9a8f84; font-size: 0.78em; font-weight: 400; }
 .nj-pagejump { display: flex; align-items: center; gap: 4px; margin: 0; }
 .nj-pagejump input {
   width: 3.6em;
@@ -1040,6 +1178,87 @@ onBeforeUnmount(() => {
 .nj-row input[type='range'] { flex: 1; accent-color: #b5832f; }
 .nj-row b { font-weight: 500; min-width: 4.5em; text-align: right; }
 .nj-note { margin: 0; font-size: 0.8rem; color: #9a8a7a; }
+
+/* 提词器阅读线（上方三分之一处）和「从这里开始」 */
+.nj-here {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 33.33%;
+  z-index: 3;
+  height: 0;
+  border-top: 1px dashed rgba(163, 38, 28, 0.45);
+  pointer-events: none;
+  font-family: 'Noto Sans SC', system-ui, sans-serif;
+}
+.nj-here button {
+  position: absolute;
+  right: 8px;
+  top: 0;
+  transform: translateY(-50%);
+  pointer-events: auto;
+  padding: 7px 14px;
+  border: none;
+  border-radius: 999px;
+  background: #a3261c;
+  color: #fff8ec;
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  box-shadow: 0 6px 18px rgba(72, 42, 18, 0.25);
+  cursor: pointer;
+}
+@media (orientation: landscape) and (min-width: 700px) {
+  .nj-here { display: none; }
+}
+/* 点字后的小气泡 */
+.nj-picktip {
+  position: fixed;
+  z-index: 30;
+  transform: translateX(-50%);
+  padding: 7px 14px;
+  border: none;
+  border-radius: 999px;
+  background: #392b24;
+  color: #fff8ec;
+  font-family: 'Noto Sans SC', system-ui, sans-serif;
+  font-size: 0.86rem;
+  white-space: nowrap;
+  box-shadow: 0 8px 22px rgba(40, 24, 10, 0.3);
+  cursor: pointer;
+}
+/* 进度滑杆 */
+.nj-seek {
+  position: relative;
+  padding: 4px 14px 2px;
+  background: #fffaf2;
+  border-top: 1px solid rgba(122, 86, 51, 0.12);
+  font-family: 'Noto Sans SC', system-ui, sans-serif;
+}
+.nj-seek input { display: block; width: 100%; margin: 0; accent-color: #b5832f; height: 26px; }
+.nj-seek__tip {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  transform: translateX(-50%);
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: max-content;
+  max-width: min(260px, 92vw);
+  padding: 7px 12px;
+  border-radius: 12px;
+  background: #392b24;
+  color: #fff8ec;
+  box-shadow: 0 8px 22px rgba(40, 24, 10, 0.3);
+  pointer-events: none;
+}
+.nj-seek__tip b { font-family: 'Noto Serif SC', 'Songti SC', serif; font-weight: 600; font-size: 0.95rem; white-space: nowrap; }
+.nj-seek__tip small { color: #e8d6b8; font-size: 0.76rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.nj-resume button { padding: 6px 12px; }
+/* 跟读时底下多了一条滑杆：续读框再往上一点，别压住滑杆 */
+.nj-reader:not(.nj-full) .nj-resume { bottom: 124px; }
 
 @media (max-width: 420px) {
   /* 跟读时顶栏放不下：经名本来就被挤成一两个字，干脆不显示，留给「目录」「第几遍」 */
