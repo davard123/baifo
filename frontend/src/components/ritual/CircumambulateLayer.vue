@@ -259,7 +259,9 @@ onBeforeUnmount(() => cancelAnimationFrame(raf))
   pointer-events: none;
 }
 .circ--back { z-index: 1; }
-.circ--front { z-index: 5; }
+/* 前半圈压在佛像（2）上面、供台和跪拜的人（AltarLayer 4）下面：
+   小沙弥从佛和拜佛人之间走过，不从拜佛人身上穿过去（2026-12-08 David） */
+.circ--front { z-index: 3; }
 .circ-lap {
   position: absolute;
   right: 12px;

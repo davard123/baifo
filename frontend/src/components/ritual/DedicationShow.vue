@@ -220,6 +220,40 @@ function buildCloud() {
 }
 
 // ── 佛像分析：从透明通道量出佛头和身形（按图片缓存）───────────────
+// 2026-12-08 David：地藏放光没对准额头。自动找头在头冠、发髻、背后圆光盘上会定偏，
+// 所以 24 个造型逐张校准了眉心位置 [x, y, 头半径]（占整图宽/高的比例），有校准的优先用；
+// 以后新加的佛像图没有校准，才退回自动找头。
+const HEAD_FIX = {
+  'a1-20260906': [0.5042, 0.13, 0.0778],
+  'a2-20260906': [0.5, 0.1292, 0.0667],
+  'a3-20260906': [0.5042, 0.132, 0.0667],
+  'a4-20260906': [0.5, 0.1229, 0.0781],
+  'a5-20260906': [0.5021, 0.1496, 0.0481],
+  'a6-20260906': [0.4833, 0.1299, 0.0556],
+  'a7-20260906': [0.5021, 0.1539, 0.0481],
+  'a8-20260906': [0.5014, 0.2724, 0.0774],
+  'a1-gilt-20261024': [0.5062, 0.1718, 0.0593],
+  'a1-jade-nianhua-20261024': [0.5083, 0.1643, 0.0593],
+  'a2-mituo-20261024': [0.5062, 0.1506, 0.0593],
+  'a2-standing-20261024': [0.5312, 0.0915, 0.063],
+  'a3-blue-bowl-20261024': [0.4979, 0.1434, 0.0667],
+  'a3-gilt-fruit-20261024': [0.5, 0.1231, 0.063],
+  'a3-standard-20261024': [0.4979, 0.1264, 0.063],
+  'a4-budai-sack-20261024': [0.5167, 0.1102, 0.08],
+  'a4-crowned-20261024': [0.5, 0.1412, 0.0812],
+  'a5-lion-sword-20261024': [0.5083, 0.1841, 0.0556],
+  'a5-lotus-sword-20261024': [0.5042, 0.2032, 0.0667],
+  'a6-lotus-casket-20261024': [0.5, 0.1201, 0.0593],
+  'a6-six-tusk-20261024': [0.5083, 0.117, 0.063],
+  'a7-water-moon-20261024': [0.5146, 0.1368, 0.0481],
+  'a7-white-standing-20261024': [0.4958, 0.1299, 0.0444],
+  'a8-five-crown-20261024': [0.4948, 0.2374, 0.0819],
+  'a8-monk-standing-20261024': [0.5083, 0.1291, 0.037],
+}
+function headFix(src) {
+  const name = (src || '').split('?')[0].split('/').pop().replace(/\.\w+$/, '')
+  return HEAD_FIX[name]
+}
 const figureCache = new Map()
 function analyzeFigure(img) {
   const key = img.currentSrc || img.src
@@ -282,6 +316,8 @@ function analyzeFigure(img) {
       }
     }
   } catch { /* 跨域或解码失败：用默认值 */ }
+  const fix = headFix(key)
+  if (fix) result = { ...result, headX: fix[0], headY: fix[1], headR: fix[2] }
   figureCache.set(key, result)
   return result
 }
@@ -491,7 +527,8 @@ function statueTransform(W, H) {
   const t = st?.t || 0
   const amount = t > 0 ? ease5((t - 0.68) / 0.64) * (1 - ease5((t - 1.45) / 1.21)) : 0
   const cam = st?.camera || { dx: 0, overscan: 1 }
-  return { s: 1 + 0.72 * amount, cx: W / 2, cy: W > H ? H * 0.28 : H * 0.5, dx: (cam.dx || 0) * W / 960, ov: cam.overscan || 1 }
+  // 放大倍数必须和 vendor/dedication-v10/runtime.js 的 motionState 一致（12-06 改为 1+0.1）
+  return { s: 1 + 0.1 * amount, cx: W / 2, cy: W > H ? H * 0.28 : H * 0.5, dx: (cam.dx || 0) * W / 960, ov: cam.overscan || 1 }
 }
 function applyStatue(g, z, W) {
   g.translate(W / 2 + z.dx, 0); g.scale(z.ov, 1); g.translate(-W / 2, 0)
