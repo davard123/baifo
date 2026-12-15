@@ -11,6 +11,7 @@ import jingangSing2 from './sutras/jingang-sing2-timing.js'
 import pumen from './sutras/pumen.js'
 import pumenSing from './sutras/pumen-sing-timing.js'
 import amituo from './sutras/amituo.js'
+import zhunti from './sutras/zhunti.js'
 import wangsheng from './sutras/wangsheng.js'
 import dizang from './sutras/dizang.js'
 import { RECITE } from './sutras-recite.js'
@@ -81,6 +82,24 @@ export const SUTRAS = [
       { q: '十小咒是哪十个咒？', a: '本页按汉传寺院早课通行次序，收录如意宝轮王陀罗尼、消灾吉祥神咒、功德宝山神咒、准提神咒、圣无量寿决定光明王陀罗尼、药师灌顶真言、观音灵感真言、七佛灭罪真言、往生净土神咒和大吉祥天女咒。' },
       { q: '十小咒每天要念几遍？', a: '按寺院早课通行做法，十个咒各念一遍；具体功课可依自己的时间和师承安排。' },
       { q: '咒名为什么也放在经文里？', a: '咒名前后分段有助于跟上早课次序，也方便查找每一部咒；正式持诵时按自己熟悉的课诵本念即可。' },
+    ],
+  },
+  {
+    ...zhunti,
+    name: '七俱胝佛母准提陀罗尼',
+    singOnly: true, // 只有唱诵，没有女声读诵
+    image: '/jing/zhunti-foumu-20261215.webp',
+    intro: '准提咒是准提佛母的真言，出自唐代地婆诃罗译《佛说七俱胝佛母心大准提陀罗尼经》，也是早课十小咒里的第四咒。真言本体二十六个字，念一遍十几秒。辽代五台山金河寺的法师编过一部《显密圆通成佛心要集》，里面写念这个咒「不问在家出家、饮酒食肉、有妻子」，只要诚心持诵就可以。',
+    when: '每天固定念一百零八遍是常见的做法，照本页唱诵的速度大约二十九分钟。时间不够，先念七遍、二十一遍也可以。经里写到常念的人家中没有灾横病苦，也写到出门赶路、跟人打官司时念它。',
+    audio: [],
+    videos: [
+      { id: 'zhunti-sing', label: '唱诵 12 遍', title: '准提咒 唱诵十二遍，约三分钟。大字幕带拼音，右上角记着念到第几遍，可跟唱，YouTube 上另有完整 108 遍。唱诵和画面由 AI 制作', src: '/jing/recite/zhunti-sing.mp4', poster: '/jing/recite/zhunti-sing-poster.jpg', uploadDate: '2026-12-15', yt: 'fhqFXJNrtIg', ytFrom: '2026-12-17' },
+    ],
+    faqs: [
+      { q: '准提咒怎么念？', a: '南无飒哆喃，三藐三菩陀，俱胝喃，怛侄他，唵，折隶主隶，准提娑婆诃。上面的经文可以打开拼音，跟着视频一句一句念。' },
+      { q: '「唵」念 ōng 还是 ān？「怛侄他」的「他」念 tuō 还是 tā？', a: '两种念法都有课诵本在用。这一页的唱诵和拼音用 ōng、tuō；本站「十小咒」页照净律寺课诵本标 ān、tā。家里长辈或寺院教过哪一种，照着那一种念就好。' },
+      { q: '吃肉、喝酒的人能念吗？', a: '《显密圆通成佛心要集》里写，持准提咒不论在家出家、饮酒食肉、有没有妻子儿女。书里接着也说，能持斋守戒来念更好。' },
+      { q: '前面要不要加「稽首皈依苏悉帝」那四句？', a: '寺院早课念十小咒时会先念这四句偈，再接真言。自己每天持咒计数，多半只念后面的真言。完整的四句在本站「十小咒」页可以看到。' },
     ],
   },
   {
@@ -312,6 +331,16 @@ function nianjingFor(s) {
  * hant：繁体页用的版本（「视频」写成「影片」，链接说注音版）。
  */
 export function jingCopy(s, { hant = false } = {}) {
+  if (s.singOnly) {
+    const v = hant ? '影片' : '视频'
+    return {
+      title: `${s.title}全文（${hant ? '附拼音' : '带拼音'}）｜${s.name} 唱诵${v}，跟着念`,
+      heading: `${s.title}全文与唱诵`,
+      lead: `${s.name}的唱诵${v}，大字幕带拼音，可以跟着唱，也可以默念。下面附全文 ${s.lines.length} 句、${s.charCount} 字，可以打开拼音。`,
+      description: `${s.title}全文带拼音，附唱诵${v}，可跟唱、可默念。${s.intro}`.slice(0, 160),
+      nianjingLink: null,
+    }
+  }
   const sing = sutraHasSing(s)
   const njItem = nianjingFor(s)
   const nj = njItem?.slug || ''

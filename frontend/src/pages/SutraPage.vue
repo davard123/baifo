@@ -168,7 +168,7 @@ onBeforeUnmount(() => player.value?.pause())
           <h2>{{ s.title }}<small>{{ s.name }}</small></h2>
           <p>{{ s.translator }} · {{ s.lines.length }} 句 · {{ s.charCount }} 字</p>
           <span v-if="s.videos?.length" class="jing-card__tag">{{ s.videos.length }} 个诵经视频</span>
-          <span class="jing-card__tag">{{ s.audio.length ? '可跟读音频' : '音频制作中' }}</span>
+          <span v-if="!s.singOnly" class="jing-card__tag">{{ s.audio.length ? '可跟读音频' : '音频制作中' }}</span>
         </div>
       </router-link>
     </section>
@@ -250,6 +250,7 @@ onBeforeUnmount(() => player.value?.pause())
         <p class="jing-tip">播放时当前句会亮起；点任意一句，从那一句开始念。</p>
         <p class="jing-tip jing-how"><b>可以跟读：</b>跟着声音念出声。<b>可以默读：</b>不方便出声时，眼看经文、心里默念。</p>
       </template>
+      <p v-else-if="sutra.singOnly" class="jing-tip">跟着上面的唱诵视频念，或者对着下面的经文自己念。</p>
       <p v-else class="jing-tip">诵读音频正在制作，先可以对着经文自己念。</p>
       <label class="jing-switch"><input v-model="showPinyin" type="checkbox" /> 显示拼音</label>
     </section>
@@ -321,7 +322,7 @@ onBeforeUnmount(() => player.value?.pause())
         <a v-if="sourceHref(sutra.source)" :href="sourceHref(sutra.source)" target="_blank" rel="noopener">{{ sourceText(sutra.source) }}</a>
         <span v-else>{{ sourceText(sutra.source) }}</span>
         <span v-if="license" class="jing-license">许可：{{ license }}</span>
-        <span>本站按通行课诵本校订；诵读音频为本站制作，女声读诵由 AI 语音合成。</span>
+        <span>本站按通行课诵本校订；{{ sutra.singOnly ? '唱诵为本站制作，由 AI 合成。' : '诵读音频为本站制作，女声读诵由 AI 语音合成。' }}</span>
       </p>
     </section>
   </main>
