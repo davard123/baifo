@@ -622,6 +622,10 @@ export const TOPICS = {
         "to": "/topic/fo-pusa-shengdan-2027"
       },
       {
+        "label": "2027 腊八节怎么过",
+        "to": "/guide/laba-2027"
+      },
+      {
         "label": "释迦牟尼佛页面",
         "to": "/buddha/shakyamuni"
       },

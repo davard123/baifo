@@ -932,6 +932,7 @@ export function assemblePages(jingPages) {
     guidePage({ slug: 'overseas-worship-benefits' }),
     guidePage({ slug: 'home-worship-benefits' }),
     guidePage({ slug: 'chao-xinjing' }),
+    guidePage({ slug: 'laba-2027' }),
     guidePage({ slug: 'dongzhi-2026' }),
     guidePage({ slug: 'chunjie-2027' }),
     guidePage({ slug: 'qingming-2027' }),
