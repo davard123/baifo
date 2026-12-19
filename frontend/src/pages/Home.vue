@@ -84,7 +84,7 @@ const homeNavTools = [
   { label: '入宅吉日', to: '/ruzhai-jiri/' },
   { label: '祈福池', to: '/qifu/' },
   { label: '跟读念经', to: '/nianjing/' },
-  { label: '念佛计数', to: '/nianfo/' },
+  { label: '念佛计数器', to: '/nianfo/' },
   { label: '使用说明', to: '/guide/overview/' },
 ]
 

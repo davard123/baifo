@@ -28,9 +28,10 @@ const peak = computed(() => Math.max(1, ...days.value.map((d) => d.count)))
 
     <header class="nianfo-head">
       <p class="section-kicker">每日功课</p>
-      <h1>念佛计数</h1>
+      <h1>念佛计数器</h1>
       <p class="lead">
-        轻触木鱼，计一声佛号。计数只保存在这台设备上，不会上传。
+        打开网页就能用，手机、电脑都行，不用下载 App。念一声佛号，敲一下木鱼，记一声。
+        计数只保存在这台设备上，不会上传。
       </p>
       <p class="lead"><router-link to="/jing/">想跟着念整部经？去诵经：心经、大悲咒全文带拼音和诵读 →</router-link></p>
     </header>
@@ -135,6 +136,13 @@ const peak = computed(() => Math.max(1, ...days.value.map((d) => d.count)))
     </section>
 
     <section class="explain card">
+      <h2 class="section-title">怎么用</h2>
+      <ol class="howto">
+        <li>在「佛号」里选要念的佛号，默认是南无阿弥陀佛。</li>
+        <li>在「每日目标」里选今天想念多少声：108、300、1080 或 3000。</li>
+        <li>每念一声，敲一下木鱼。上面会显示今日、累计和连续天数。</li>
+        <li>在安静的地方，可以把木鱼声关掉，计数照常。</li>
+      </ol>
       <h2 class="section-title">关于念佛计数</h2>
       <p>
         念佛计数用于记录每日称念佛号的数量，是常见的日常功课形式。
@@ -352,6 +360,13 @@ const peak = computed(() => Math.max(1, ...days.value.map((d) => d.count)))
   font-size: 0.88rem;
   line-height: 1.9;
   margin-bottom: 12px;
+}
+.explain .howto {
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  line-height: 1.9;
+  margin: 0 0 18px;
+  padding-left: 1.4em;
 }
 .explain-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
 
