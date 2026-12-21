@@ -9,8 +9,17 @@ const props = defineProps({
   customPhoto: { type: String, default: null },
   customName: { type: String, default: null },
   ritual: { type: Object, required: true },
+  // 有照片时怎么摆（2026-12-21 David，两种传统摆法都行，用户自己换）：
+  // photo-front 牌位在后、照片在前；tablet-front 照片在后、牌位在前
+  photoLayout: { type: String, default: 'photo-front' },
 })
-const emit = defineEmits(['edit-name'])
+const emit = defineEmits(['edit-name', 'pick-photo', 'toggle-layout'])
+
+function onPickPhoto(e) {
+  const file = e.target.files?.[0]
+  e.target.value = ''
+  if (file) emit('pick-photo', file)
+}
 
 // Keep an old full inscription exactly as entered. Only the new template mode
 // uses buildInscription; this prevents a legacy value from receiving a second
@@ -18,7 +27,7 @@ const emit = defineEmits(['edit-name'])
 const tabletName = computed(() => {
   const savedInscription = String(props.customName || '').trim()
   return savedInscription || buildInscription(
-    props.ancestor?.slug,
+    props.ancestor?.rel || props.ancestor?.slug,
     '',
     props.ancestor?.title || props.ancestor?.name || '先祖之位',
   )
@@ -43,13 +52,14 @@ const tabletTextStyle = computed(() => ({
 </script>
 
 <template>
-  <div class="stage" :class="{ 'has-custom-photo': !!customPhoto }">
+  <div class="stage" :class="{ 'has-custom-photo': !!customPhoto, [`layout-${photoLayout}`]: !!customPhoto }">
     <SanctuaryBackdrop variant="ancestor" />
     <div class="stage-vignette" aria-hidden="true"></div>
 
     <div class="stage-scene">
       <div class="tablet-spotlight" aria-hidden="true"></div>
 
+      <div class="stage-tools">
       <button
         type="button"
         class="stage-name-editor"
@@ -59,6 +69,25 @@ const tabletTextStyle = computed(() => ({
         <span aria-hidden="true">✎</span>
         {{ hasCustomInscription ? '修改牌位姓名' : '填写先人姓名' }}
       </button>
+      <label class="stage-name-editor">
+        <span aria-hidden="true">🖼</span>
+        {{ customPhoto ? '换照片' : '放照片' }}
+        <input type="file" accept="image/*" hidden @change="onPickPhoto" />
+      </label>
+      <button
+        v-if="customPhoto"
+        type="button"
+        class="stage-name-editor"
+        @click="emit('toggle-layout')"
+      >
+        <span aria-hidden="true">⇄</span>
+        {{ photoLayout === 'photo-front' ? '改成牌位在前' : '改成照片在前' }}
+      </button>
+      </div>
+
+      <div v-if="customPhoto" class="portrait">
+        <img :src="customPhoto" :alt="`${tabletName}的纪念照片`" />
+      </div>
 
       <article class="ancestor-tablet" :aria-label="tabletLabel">
         <img
@@ -69,13 +98,9 @@ const tabletTextStyle = computed(() => ({
         />
         <div
           class="tablet-panel-content"
-          :class="{ 'has-photo': !!customPhoto }"
           :style="tabletTextStyle"
         >
-          <div v-if="customPhoto" class="tablet-photo-frame">
-            <img :src="customPhoto" :alt="`${tabletName}的纪念照片`" class="tablet-photo" />
-          </div>
-          <div class="tablet-inscription" :class="{ 'tablet-inscription--photo': !!customPhoto }">
+          <div class="tablet-inscription">
             {{ tabletName }}
           </div>
         </div>
@@ -129,12 +154,62 @@ const tabletTextStyle = computed(() => ({
   pointer-events: none;
 }
 
-.stage-name-editor {
+.stage-tools {
   position: absolute;
   top: 5%;
   right: clamp(14px, 3.5cqw, 38px);
   z-index: 8;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+/* 照片：单独一个相框，跟牌位一起摆在供桌上 */
+.portrait {
+  position: absolute;
+  left: 50%;
+  z-index: 2;
+  aspect-ratio: 3 / 4;
+  transform: translateX(-50%);
+  padding: clamp(4px, 1.1cqh, 10px);
+  box-sizing: border-box;
+  border-radius: 4px;
+  background: linear-gradient(160deg, #3a1a0a, #1f0c03);
+  border: 2px solid #d9a754;
+  box-shadow: 0 0 0 1px #3f1708 inset, 0 12px 22px rgba(12, 2, 0, 0.55), 0 0 18px rgba(236, 181, 89, 0.18);
+}
+.portrait img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #241006;
+}
+/* 牌位在后、照片在前：牌位照旧，照片小一点立在牌位前面的桌上 */
+.layout-photo-front .portrait {
+  height: min(30cqh, 42cqw);
+  bottom: 24%;
+  z-index: 3;
+}
+/* 照片在后、牌位在前：照片大一点立在后面，牌位缩小放到前面，露出照片上半截 */
+.layout-tablet-front .portrait {
+  height: min(44cqh, 58cqw);
+  top: 8%;
+  z-index: 1;
+}
+.layout-tablet-front .ancestor-tablet {
+  top: auto;
+  bottom: 24%;
+  height: min(48cqh, 96cqw);
+}
+
+.stage-name-editor {
+  position: relative;
   pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
   min-height: 44px;
   padding: 10px 14px;
   border: 1px solid rgba(246, 207, 121, 0.52);
@@ -261,68 +336,6 @@ const tabletTextStyle = computed(() => ({
   text-shadow: 0 1px 1px rgba(35, 9, 2, 0.9), 0 0 8px rgba(235, 180, 81, 0.26);
 }
 
-.tablet-inscription--photo {
-  max-width: 100%;
-  max-height: 36%;
-  overflow-wrap: anywhere;
-  white-space: normal;
-  word-break: break-all;
-  font-size: clamp(0.72rem, 2.2cqh, 1.125rem);
-  line-height: 1.22;
-  letter-spacing: 0.05em;
-  text-align: center;
-  writing-mode: horizontal-tb;
-}
-
-.tablet-photo-frame {
-  position: relative;
-  width: 84%;
-  height: 56%;
-  min-height: 34px;
-  margin: 0 auto 4%;
-  overflow: hidden;
-  padding: 3px;
-  border: 2px solid #d9a754;
-  border-radius: 3px;
-  background: #6e3817;
-  box-shadow:
-    0 4px 0 rgba(14, 2, 0, 0.7),
-    inset 0 0 0 2px #3f1708,
-    0 0 14px rgba(236, 181, 89, 0.2);
-}
-
-.tablet-photo-frame::before,
-.tablet-photo-frame::after {
-  content: '';
-  position: absolute;
-  width: 9px;
-  height: 9px;
-  border: 1px solid rgba(246, 207, 121, 0.86);
-}
-
-.tablet-photo-frame::before {
-  left: -4px;
-  top: -4px;
-  border-right: 0;
-  border-bottom: 0;
-}
-
-.tablet-photo-frame::after {
-  right: -4px;
-  bottom: -4px;
-  border-left: 0;
-  border-top: 0;
-}
-
-.tablet-photo {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  object-position: center;
-  background: #241006;
-}
-
 .stage-caption {
   position: absolute;
   left: 0;
@@ -345,7 +358,6 @@ const tabletTextStyle = computed(() => ({
 
 @media (max-width: 420px) {
   .tablet-panel-content { padding-inline: 4px; }
-  .tablet-photo-frame { width: 88%; }
   .stage-caption { letter-spacing: 0.08em; }
 }
 

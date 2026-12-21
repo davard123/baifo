@@ -12,7 +12,7 @@ import RitualNav from '../components/RitualNav.vue'
 import FamilyCare from '../components/FamilyCare.vue'
 import InviteBanner from '../components/InviteBanner.vue'
 import { saveLocalRequest as apiFetch } from '../utils/localRecords.js'
-import { getPhoto, getName, getField, saveField, saveName } from '../utils/localPhoto.js'
+import { getPhoto, getName, getField, saveField, saveName, savePhoto } from '../utils/localPhoto.js'
 import {
   buildInscription,
   hasInscription,
@@ -24,10 +24,32 @@ import {
 import NotFoundPage from './NotFoundPage.vue'
 import { FAMILY_BAR_MS, familyBarShown, markFamilyBarShown } from '../utils/familyBar.js'
 import { track } from '../utils/analytics.js'
+import { ensurePerson, findPerson, relLabel, templateOf } from '../utils/myAncestors.js'
 
 const route = useRoute()
 
-const ancestor = computed(() => ANCESTORS.find(a => a.slug === route.params.slug))
+// 2026-12-21 祭祀首页改成自己添加先人：网址 /ancestor/<底图>/?p=<这一位的 id>。
+// 没有 p 就是这张底图本身（id 和 slug 相同，接得上以前存的数据，也是搜索进来的页面）。
+// slug 仍是底图（牌位图、说明文字、分享称呼），rel 决定牌位格式，storeKey 是这一位的存储键
+const personTick = ref(0)
+const ancestor = computed(() => {
+  personTick.value // 保存姓名时可能刚把这一位加进列表
+  const tpl = ANCESTORS.find(a => a.slug === route.params.slug)
+  if (!tpl) return null
+  const pid = typeof route.query.p === 'string' && route.query.p ? route.query.p : tpl.slug
+  const person = findPerson(pid)
+  if (person && templateOf(person.rel) === tpl.slug) {
+    const own = person.rel !== tpl.slug
+    return {
+      ...tpl,
+      rel: person.rel,
+      storeKey: person.id,
+      name: own ? relLabel(person.rel) : tpl.name,
+      title: own ? buildInscription(person.rel, '') : tpl.title,
+    }
+  }
+  return { ...tpl, rel: tpl.slug, storeKey: tpl.slug }
+})
 
 // 提交成功后停在本页展示回向确认，而不是直接跳回列表
 const submitted = ref(null)
@@ -90,7 +112,8 @@ function restoreStoredInscription(slug, inscription, personName) {
 function saveInscription() {
   if (saveState.value === 'saving' || !ancestor.value?.slug) return
 
-  const slug = ancestor.value.slug
+  const slug = ancestor.value.storeKey
+  const rel = ancestor.value.rel
   const previousInscription = customName.value
   const previousPersonName = savedPersonName.value
   const nextPersonName = normalizeInscription(draftPersonName.value)
@@ -103,7 +126,7 @@ function saveInscription() {
   try {
     if (inscriptionMode.value === 'name') {
       nextInscription = nextPersonName
-        ? buildInscription(slug, nextPersonName, ancestor.value.title || ancestor.value.name)
+        ? buildInscription(rel, nextPersonName, ancestor.value.title || ancestor.value.name)
         : ''
       saveName(slug, nextInscription)
       saveField(slug, MEMORIAL_NAME_FIELD, nextPersonName || null)
@@ -115,6 +138,10 @@ function saveInscription() {
     }
 
     customName.value = nextInscription || null
+    // 从网址直接进来、首页还没添加过这一位：填了牌位就加进「我的先人」
+    if (nextInscription) {
+      try { ensurePerson(slug, rel); personTick.value += 1 } catch { /* 列表存不进去不影响牌位 */ }
+    }
     // Full-text mode intentionally clears the template marker. Otherwise a
     // later reopen could treat an old raw name as authoritative and rebuild
     // over the explicitly edited inscription.
@@ -139,6 +166,25 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 
 const customPhoto = ref(null)
 const customName = ref(null)
+// 有照片时：photo-front 牌位在后照片在前（默认）；tablet-front 照片在后牌位在前。每位先人各记各的
+const photoLayout = ref('photo-front')
+
+async function onPickPhoto(file) {
+  const key = ancestor.value?.storeKey
+  if (!key) return
+  try {
+    customPhoto.value = await savePhoto(key, file)
+    ensurePerson(key, ancestor.value.rel)
+    personTick.value += 1
+  } catch {
+    storageReadWarning.value = '照片没存进去：照片太大或浏览器空间满了，换一张小一点的试试。'
+  }
+}
+
+function onToggleLayout() {
+  photoLayout.value = photoLayout.value === 'photo-front' ? 'tablet-front' : 'photo-front'
+  try { saveField(ancestor.value.storeKey, 'photo_layout', photoLayout.value) } catch { /* 存不了就只管这一次 */ }
+}
 const ritual = useRitual('ancestor')
 
 // Keep the shared RitualPanel's state and rendering intact, but close this
@@ -158,17 +204,17 @@ const ritualPanel = {
 const displayAncestorName = computed(() => {
   const savedInscription = normalizeInscription(customName.value)
   return savedInscription || buildInscription(
-    ancestor.value?.slug,
+    ancestor.value?.rel,
     '',
     ancestor.value?.title || ancestor.value?.name || '先祖之位',
   )
 })
 const defaultRelationship = computed(() => {
-  return relationshipLabel(ancestor.value?.slug)
+  return relationshipLabel(ancestor.value?.rel)
 })
 
 const defaultInscription = computed(() => buildInscription(
-  ancestor.value?.slug,
+  ancestor.value?.rel,
   '',
   ancestor.value?.title || ancestor.value?.name || '先祖之位',
 ))
@@ -178,7 +224,7 @@ const liveInscription = computed(() => {
     return normalizeInscription(draftInscription.value) || defaultInscription.value
   }
   return buildInscription(
-    ancestor.value?.slug,
+    ancestor.value?.rel,
     draftPersonName.value,
     ancestor.value?.title || ancestor.value?.name || '先祖之位',
   )
@@ -202,7 +248,7 @@ function hydrateInscriptionEditor() {
   const savedInscription = normalizeInscription(customName.value)
   const rawCandidate = normalizeInscription(savedPersonName.value)
   const rawName = matchesTemplateInscription(
-    ancestor.value?.slug,
+    ancestor.value?.rel,
     rawCandidate,
     savedInscription,
     ancestor.value?.title || ancestor.value?.name || '先祖之位',
@@ -220,17 +266,22 @@ function syncAncestorState() {
   if (!ancestor.value) return
   storageReadWarning.value = ''
   customPhoto.value = readLocal(
-    () => getPhoto(route.params.slug),
+    () => getPhoto(ancestor.value.storeKey),
     null,
     '个性化照片',
   )
   customName.value = readLocal(
-    () => getName(route.params.slug),
+    () => getName(ancestor.value.storeKey),
     null,
     '牌位文字',
   )
+  photoLayout.value = readLocal(
+    () => getField(ancestor.value.storeKey, 'photo_layout'),
+    null,
+    '照片摆法',
+  ) === 'tablet-front' ? 'tablet-front' : 'photo-front'
   savedPersonName.value = readLocal(
-    () => getField(route.params.slug, MEMORIAL_NAME_FIELD),
+    () => getField(ancestor.value.storeKey, MEMORIAL_NAME_FIELD),
     null,
     '先人姓名',
   )
@@ -273,7 +324,7 @@ function applyPageMeta() {
 }
 
 watch(
-  () => route.params.slug,
+  () => [route.params.slug, route.query.p],
   () => {
     syncAncestorState()
     resetStageState()
@@ -323,12 +374,15 @@ useWakeLock()
           :custom-photo="customPhoto"
           :custom-name="customName"
           :ritual="ritual"
+          :photo-layout="photoLayout"
           @edit-name="openNameEditor"
+          @pick-photo="onPickPhoto"
+          @toggle-layout="onToggleLayout"
         />
         <InviteBanner
           v-if="invited && !inviteDismissed"
           kind="ancestor"
-          :slug="ancestor.slug"
+          :slug="ancestor.rel"
           action-label="开始祭拜"
           @start="drawerOpen = true; inviteDismissed = true"
           @close="inviteDismissed = true"
@@ -336,7 +390,7 @@ useWakeLock()
         <FamilyCare
           v-if="showFamilyBar && !drawerOpen"
           kind="ancestor"
-          :slug="ancestor.slug"
+          :slug="ancestor.rel"
           variant="bar"
           @close="showFamilyBar = false; familyBarDismissed = true"
         />
@@ -397,8 +451,8 @@ useWakeLock()
 
           <template v-else>
             <AncestorWishForm
-                :key="ancestor.slug"
-              :slug="ancestor.slug"
+                :key="ancestor.storeKey"
+              :slug="ancestor.storeKey"
               :default-wish="ancestor.wish"
               :default-ancestor-name="displayAncestorName"
               :default-relationship="defaultRelationship"
@@ -406,7 +460,7 @@ useWakeLock()
               submit-slot="#ancestor-submit-slot"
             />
           </template>
-          <FamilyCare kind="ancestor" :slug="ancestor.slug" />
+          <FamilyCare kind="ancestor" :slug="ancestor.rel" />
           <section class="inscription-editor" aria-labelledby="inscription-editor-title">
           <div class="editor-title-row">
             <div>

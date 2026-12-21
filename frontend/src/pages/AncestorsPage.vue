@@ -1,82 +1,161 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { ANCESTORS } from '../data/ancestors.js'
 import { useRouter } from 'vue-router'
-import { getPhoto, savePhoto, clearPhoto, getName, saveName } from '../utils/localPhoto.js'
+import { getPhoto, savePhoto, clearPhoto } from '../utils/localPhoto.js'
 import { renderTablet } from '../utils/tabletCanvas.js'
+import { buildInscription } from '../utils/memorialInscription.js'
+import {
+  RELATIONS, addPerson, changeRel, inscriptionOf, loadList, personNameOf,
+  personUrl, relLabel, removePerson, saveNameFor, templateOf,
+} from '../utils/myAncestors.js'
 
 const router = useRouter()
 
 const ancestorFaqs = [
   {
     q: '拜祭先人页面适合哪些情况？',
-    a: '适合追思先父先母、祖父祖母、列祖列宗，也适合为亡偶、亡子女或一切亡灵进行超荐与回向。',
+    a: '适合追思先父先母、祖父祖母、外公外婆、列祖列宗，也适合为亡偶、亡子女或一切亡灵进行超荐与回向。要拜几位就添加几位。',
   },
   {
     q: '照片和姓名会上传吗？',
-    a: '不会。照片和姓名只保存在你自己的手机或电脑上，不会上传，别人看不到。',
+    a: '不会。添加的先人、照片和姓名只保存在你自己的手机或电脑上，不会上传，别人看不到。换一台设备要重新添加。',
   },
 ]
 
-// 本地照片 & 姓名映射
-const localPhotos  = ref(Object.fromEntries(ANCESTORS.map(a => [a.slug, getPhoto(a.slug)])))
-const localNames   = ref(Object.fromEntries(ANCESTORS.map(a => [a.slug, getName(a.slug)])))
-// 网格卡片合成图（canvas 生成）
-const tabletImages = ref(Object.fromEntries(ANCESTORS.map(a => [a.slug, ''])))
+// 2026-12-21 David：每个人要祭的先人不一样，首页默认是空的，自己添加；要几位加几位
+const people = ref([])
+const cards = ref({}) // id -> { img, photo, text, label }
 
-async function buildCard(slug) {
-  const photo = localPhotos.value[slug]
-  const name = localNames.value[slug]
-  if (photo) { tabletImages.value[slug] = photo; return }
-  const a = ANCESTORS.find(x => x.slug === slug)
-  tabletImages.value[slug] = await renderTablet(a.image, name, { blank: true })
+function tplOf(p) {
+  return ANCESTORS.find((a) => a.slug === templateOf(p.rel))
 }
 
-function previewSrc(slug) {
-  return localPhotos.value[slug] || tabletImages.value[slug] || ANCESTORS.find(a => a.slug === slug)?.image
+async function buildCard(p) {
+  const photo = getPhoto(p.id)
+  const text = inscriptionOf(p)
+  const label = p.rel === templateOf(p.rel) ? tplOf(p)?.name : relLabel(p.rel)
+  cards.value[p.id] = { img: photo || cards.value[p.id]?.img || tplOf(p)?.image, photo, text, label }
+  if (!photo) {
+    const img = await renderTablet(tplOf(p)?.image, text, { blank: true })
+    if (cards.value[p.id]) cards.value[p.id].img = img
+  }
 }
 
-onMounted(() => { ANCESTORS.forEach(a => buildCard(a.slug)) })
-
-// 个性化设置弹窗
-const showSetup = ref(false)
-
-async function onUpload(slug, e) {
-  const file = e.target.files?.[0]
-  if (!file) return
-  const dataUrl = await savePhoto(slug, file)
-  localPhotos.value[slug] = dataUrl
-  tabletImages.value[slug] = dataUrl
-  e.target.value = ''
+function refresh() {
+  people.value = loadList()
+  for (const p of people.value) buildCard(p)
 }
-
-function onClear(slug) {
-  clearPhoto(slug)
-  localPhotos.value[slug] = null
-  buildCard(slug)
-}
-
-function onNameInput(slug, e) {
-  const name = e.target.value
-  saveName(slug, name)
-  localNames.value[slug] = name || null
-  if (!localPhotos.value[slug]) buildCard(slug)
-}
-
-function openAncestor(slug) {
-  router.push(`/ancestor/${slug}`)
-}
-
-function entryStatus(ancestor) {
-  return localNames.value[ancestor.slug] ? '使用当前自定义牌位文字' : '使用默认牌位文字进入祭拜页'
-}
-
 onMounted(() => {
+  refresh()
   document.title = '拜祭先人 | 在线祭拜先人 - fopusha.com'
   document.querySelector('meta[name="description"]')?.setAttribute(
-    'content', '追思先人，超荐亡灵，虔诚祭拜，庇荫后代。选择一位先人，以虔诚之心祭拜发愿。'
+    'content', '追思先人，超荐亡灵，虔诚祭拜，庇荫后代。添加你要祭拜的先人，以虔诚之心祭拜发愿。'
   )
 })
+
+function openPerson(p) {
+  router.push(personUrl(p))
+}
+
+// ── 添加 / 修改弹窗 ──
+const editor = ref(null) // { id|null, rel, custom, name, photo(dataURL|null), photoFile, photoCleared }
+const customRel = computed(() => editor.value?.rel === 'custom')
+const editorPreview = computed(() => {
+  const e = editor.value
+  if (!e) return ''
+  const rel = e.rel === 'custom' ? `custom:${e.custom.trim() || '亲人'}` : e.rel
+  return buildInscription(rel, e.name)
+})
+const canSave = computed(() => editor.value && editor.value.rel && (editor.value.rel !== 'custom' || editor.value.custom.trim()))
+
+function openAdd() {
+  editor.value = { id: null, rel: '', custom: '', name: '', photo: null, photoFile: null, photoCleared: false }
+}
+function openEdit(p) {
+  const custom = p.rel.startsWith('custom:')
+  editor.value = {
+    id: p.id,
+    rel: custom ? 'custom' : p.rel,
+    custom: custom ? p.rel.slice(7) : '',
+    name: personNameOf(p),
+    photo: getPhoto(p.id),
+    photoFile: null,
+    photoCleared: false,
+  }
+}
+function pickRel(rel) {
+  editor.value.rel = rel
+}
+function onPickPhoto(e) {
+  const file = e.target.files?.[0]
+  e.target.value = ''
+  if (!file) return
+  editor.value.photoFile = file
+  editor.value.photoCleared = false
+  editor.value.photo = URL.createObjectURL(file)
+}
+function onClearPhoto() {
+  editor.value.photo = null
+  editor.value.photoFile = null
+  editor.value.photoCleared = true
+}
+
+const saving = ref(false)
+const saveError = ref('')
+async function saveEditor() {
+  if (!canSave.value || saving.value) return
+  const e = editor.value
+  const rel = e.rel === 'custom' ? `custom:${e.custom.trim()}` : e.rel
+  saving.value = true
+  saveError.value = ''
+  try {
+    let p
+    if (e.id) {
+      p = people.value.find((x) => x.id === e.id)
+      // 换成另一种底图的关系（比如父亲改成母亲）：当成新加一位，旧的删掉，免得网址和数据对不上
+      if (templateOf(rel) !== templateOf(p.rel)) {
+        removePerson(p.id)
+        p = addPerson(rel)
+      } else if (rel !== p.rel) {
+        changeRel(p.id, rel)
+        p = { ...p, rel }
+      }
+    } else {
+      p = addPerson(rel)
+    }
+    saveNameFor(p, e.name)
+    if (e.photoFile) await savePhoto(p.id, e.photoFile)
+    else if (e.photoCleared) clearPhoto(p.id)
+    editor.value = null
+    refresh()
+  } catch {
+    saveError.value = '没存进去：这台设备的浏览器不让网页存东西（无痕模式或空间满了），换个浏览器试试。'
+  } finally {
+    saving.value = false
+  }
+}
+
+function onRemove(p) {
+  const label = cards.value[p.id]?.text || relLabel(p.rel)
+  if (!window.confirm(`移除「${label}」？照片和姓名会从这台设备上删掉。`)) return
+  removePerson(p.id)
+  delete cards.value[p.id]
+  refresh()
+}
+
+// 卡片上直接换照片
+async function onCardPhoto(p, e) {
+  const file = e.target.files?.[0]
+  e.target.value = ''
+  if (!file) return
+  try {
+    await savePhoto(p.id, file)
+  } catch {
+    window.alert('照片没存进去：照片太大或浏览器空间满了，换一张小一点的试试。')
+  }
+  buildCard(p)
+}
 </script>
 
 <template>
@@ -99,91 +178,103 @@ onMounted(() => {
     <section class="catalog-section card">
       <div class="section-header">
         <div>
-          <h2 class="section-title">先人牌位</h2>
-          <p class="section-sub">选择一位先人，虔诚祭拜，祈愿庇荫。</p>
+          <h2 class="section-title">我的先人</h2>
+          <p class="section-sub">要祭拜哪一位就添加哪一位，可以加好几位。只存在这台设备上，不上传。</p>
         </div>
-        <button class="setup-btn" @click="showSetup = true" title="个性化设置">⚙</button>
-      </div>
-      <div class="catalog-grid">
-        <article
-          v-for="(a, index) in ANCESTORS"
-          :key="a.slug"
-          class="buddha-card ancestor-card"
-        >
-          <div class="card-topline">
-            <span class="card-index">{{ index + 1 }}</span>
-          </div>
-          <div class="buddha-img-wrap ancestor-img-wrap">
-            <img
-              :src="tabletImages[a.slug] || a.image"
-              :alt="a.name"
-              :style="localPhotos[a.slug] ? 'filter:none' : ''"
-            />
-          </div>
-          <div class="buddha-info">
-            <h3>{{ a.name }}</h3>
-            <span>{{ a.subtitle }}</span>
-          </div>
-          <div class="ancestor-entry">
-            <div class="entry-status">
-              <span>实时预览</span>
-              <span class="entry-status-dot"></span>
-            </div>
-            <label class="entry-label">牌位显示文字</label>
-            <div class="entry-row">
-              <input
-                type="text"
-                class="entry-input"
-                :placeholder="a.title"
-                :value="localNames[a.slug] || a.title"
-                @input="onNameInput(a.slug, $event)"
-                maxlength="10"
-              />
-              <button class="entry-btn" @click="openAncestor(a.slug)">进入祭拜</button>
-            </div>
-            <p class="entry-hint">{{ entryStatus(a) }}</p>
-          </div>
-        </article>
       </div>
 
-      <div class="selection-guide">
-        <p>选一位先人，可以先改牌位上的字，再进去祭拜。</p>
+      <div v-if="!people.length" class="empty-state">
+        <div class="empty-tablet" aria-hidden="true">🪔</div>
+        <p>还没有添加先人。<br />先添加一位你想祭拜的人：选关系，填姓名，可以放一张照片。</p>
+        <button type="button" class="add-btn add-btn--big" @click="openAdd">＋ 添加一位先人</button>
       </div>
+
+      <template v-else>
+        <div class="catalog-grid">
+          <article v-for="p in people" :key="p.id" class="buddha-card ancestor-card">
+            <button type="button" class="buddha-img-wrap ancestor-img-wrap card-open" :aria-label="`祭拜${cards[p.id]?.text || ''}`" @click="openPerson(p)">
+              <img :src="cards[p.id]?.img" :alt="cards[p.id]?.text || ''" :style="cards[p.id]?.photo ? 'filter:none' : ''" />
+            </button>
+            <div class="buddha-info">
+              <h3>{{ cards[p.id]?.label }}</h3>
+              <span>{{ cards[p.id]?.text }}</span>
+            </div>
+            <div class="card-actions">
+              <button type="button" class="entry-btn" @click="openPerson(p)">进入祭拜</button>
+              <label class="mini-btn">
+                {{ cards[p.id]?.photo ? '换照片' : '放照片' }}
+                <input type="file" accept="image/*" hidden @change="onCardPhoto(p, $event)" />
+              </label>
+              <button type="button" class="mini-btn" @click="openEdit(p)">修改</button>
+              <button type="button" class="mini-btn mini-btn--del" @click="onRemove(p)">移除</button>
+            </div>
+          </article>
+          <button type="button" class="add-card" @click="openAdd">
+            <span aria-hidden="true">＋</span>
+            再添加一位
+          </button>
+        </div>
+      </template>
+
+      <details class="direct-fold">
+        <summary>不添加，直接进入通用牌位</summary>
+        <nav class="direct-links" aria-label="通用牌位">
+          <router-link v-for="a in ANCESTORS" :key="a.slug" :to="`/ancestor/${a.slug}/`">{{ a.name }}</router-link>
+        </nav>
+      </details>
     </section>
 
-    <!-- 个性化设置弹窗 -->
+    <!-- 添加 / 修改先人 -->
     <Teleport to="body">
-      <div v-if="showSetup" class="setup-modal" @click.self="showSetup = false">
-        <div class="setup-dialog">
+      <div v-if="editor" class="setup-modal" @click.self="editor = null">
+        <div class="setup-dialog" role="dialog" aria-modal="true" :aria-label="editor.id ? '修改先人' : '添加一位先人'">
           <div class="setup-header">
-            <h2>个性化照片设置</h2>
-            <button class="setup-close" @click="showSetup = false">✕</button>
+            <h2>{{ editor.id ? '修改' : '添加一位先人' }}</h2>
+            <button type="button" class="setup-close" aria-label="关闭" @click="editor = null">✕</button>
           </div>
-          <p class="setup-note">📱 照片只保存在你自己的手机上，不会上传，别人看不到。</p>
-          <div class="setup-grid">
-            <div v-for="a in ANCESTORS" :key="a.slug" class="setup-item">
-              <div class="setup-preview">
-                <img :src="previewSrc(a.slug)" :alt="a.name"
-                     :class="{ 'custom': localPhotos[a.slug] }" />
-                <span v-if="localPhotos[a.slug]" class="custom-badge">已自定义</span>
-              </div>
-              <p class="setup-name">{{ a.name }}</p>
-              <input
-                type="text"
-                class="name-input"
-                :placeholder="a.name"
-                :value="localNames[a.slug] || ''"
-                @input="onNameInput(a.slug, $event)"
-                maxlength="6"
-              />
-              <div class="setup-actions">
-                <label class="upload-btn">
-                  上传照片
-                  <input type="file" accept="image/*" @change="onUpload(a.slug, $event)" hidden />
-                </label>
-                <button v-if="localPhotos[a.slug]" class="clear-btn" @click="onClear(a.slug)">清除照片</button>
-              </div>
+
+          <p class="field-label">是你的什么人？</p>
+          <div class="rel-chips">
+            <button
+              v-for="r in RELATIONS"
+              :key="r.rel"
+              type="button"
+              class="rel-chip"
+              :class="{ on: editor.rel === r.rel }"
+              @click="pickRel(r.rel)"
+            >{{ r.label }}</button>
+            <button type="button" class="rel-chip" :class="{ on: customRel }" @click="pickRel('custom')">其他称呼…</button>
+          </div>
+          <input
+            v-if="customRel"
+            v-model="editor.custom"
+            class="name-input"
+            type="text"
+            maxlength="6"
+            placeholder="比如：舅舅、姑姑、师父"
+          />
+
+          <div class="editor-cols">
+            <label class="photo-slot" :class="{ has: editor.photo }">
+              <img v-if="editor.photo" :src="editor.photo" alt="先人照片" />
+              <span v-else class="photo-slot__hint"><b>＋</b>放一张照片<small>可以不放</small></span>
+              <input type="file" accept="image/*" hidden @change="onPickPhoto" />
+            </label>
+            <div class="editor-fields">
+              <p class="field-label">姓名 <small>（可以不填）</small></p>
+              <input v-model="editor.name" class="name-input" type="text" maxlength="20" :placeholder="editor.rel === 'ancestors' ? '家族姓氏，比如：张' : '比如：张某某'" />
+              <button v-if="editor.photo" type="button" class="mini-btn mini-btn--del" @click="onClearPhoto">不要照片</button>
+              <p v-if="editor.rel" class="tablet-preview">牌位上写：<b>{{ editorPreview }}</b></p>
             </div>
+          </div>
+
+          <p class="setup-note">📱 照片和姓名只存在你自己的手机上，不会上传，别人看不到。</p>
+          <p v-if="saveError" class="save-error" role="alert">{{ saveError }}</p>
+          <div class="dialog-actions">
+            <button type="button" class="mini-btn" @click="editor = null">取消</button>
+            <button type="button" class="add-btn" :disabled="!canSave || saving" @click="saveEditor">
+              {{ !editor.rel ? '先选是你的什么人' : saving ? '保存中…' : editor.id ? '保存' : '添加' }}
+            </button>
           </div>
         </div>
       </div>
@@ -651,5 +742,77 @@ onMounted(() => {
   .entry-btn {
     min-height: 40px;
   }
+}
+/* ── 我的先人（2026-12-21） ── */
+.empty-state {
+  display: flex; flex-direction: column; align-items: center; gap: 14px;
+  padding: 36px 16px 28px; text-align: center;
+  border: 1px dashed rgba(242, 200, 121, 0.3); border-radius: 16px;
+  background: rgba(255, 248, 233, 0.04);
+}
+.empty-tablet { font-size: 2.6rem; }
+.empty-state p { color: var(--text-muted); font-size: 0.95rem; line-height: 1.8; }
+.add-btn {
+  min-height: 44px; padding: 0 22px; border: none; border-radius: 12px;
+  background: linear-gradient(135deg, #e0b76e, #f0d091); color: #2a1c0c;
+  font-size: 0.95rem; font-weight: 600; cursor: pointer;
+}
+.add-btn:disabled { opacity: 0.5; cursor: default; }
+.add-btn--big { min-height: 52px; padding: 0 30px; font-size: 1.05rem; }
+.card-open { display: block; padding: 0; border: none; cursor: pointer; }
+.ancestor-card .buddha-info span { display: block; margin-top: 2px; word-break: break-all; }
+.card-actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 14px; }
+.card-actions .entry-btn { flex: 1 0 100%; min-height: 40px; }
+.mini-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  flex: 1; min-height: 34px; padding: 0 10px; border-radius: 9px;
+  border: 1px solid rgba(242, 200, 121, 0.28); background: rgba(255, 248, 233, 0.06);
+  color: var(--text-muted); font-size: 0.8rem; cursor: pointer; white-space: nowrap;
+}
+.mini-btn--del { color: #d9a3a3; border-color: rgba(217, 163, 163, 0.3); }
+.add-card {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  min-height: 220px; border: 1.5px dashed rgba(154, 106, 42, 0.5); border-radius: 16px;
+  background: rgba(255, 248, 233, 0.5); color: #8a5a1c; font-size: 1rem; font-weight: 600; cursor: pointer;
+}
+.add-card span { font-size: 2rem; line-height: 1; }
+.direct-fold { margin-top: 22px; color: var(--text-muted); font-size: 0.82rem; }
+.direct-fold summary { cursor: pointer; }
+.direct-links { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 10px; }
+.direct-links a { color: var(--text-muted); }
+
+.field-label { margin: 14px 0 8px; color: var(--text); font-size: 0.9rem; font-weight: 600; }
+.field-label small { color: var(--text-muted); font-weight: 400; }
+.rel-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.rel-chip {
+  min-height: 38px; padding: 0 14px; border-radius: 999px;
+  border: 1px solid rgba(242, 200, 121, 0.3); background: rgba(255, 248, 233, 0.05);
+  color: var(--text); font-size: 0.88rem; cursor: pointer;
+}
+.rel-chip.on { background: linear-gradient(135deg, #e0b76e, #f0d091); color: #2a1c0c; border-color: transparent; font-weight: 600; }
+.rel-chips + .name-input { margin-top: 10px; }
+.editor-cols { display: flex; gap: 16px; align-items: flex-start; margin-top: 16px; }
+.photo-slot {
+  flex: 0 0 120px; width: 120px; height: 150px; border-radius: 12px; overflow: hidden; cursor: pointer;
+  border: 1px dashed rgba(242, 200, 121, 0.45); background: rgba(255, 248, 233, 0.05);
+  display: flex; align-items: center; justify-content: center;
+}
+.photo-slot.has { border-style: solid; }
+.photo-slot img { width: 100%; height: 100%; object-fit: cover; }
+.photo-slot__hint { display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--text-muted); font-size: 0.82rem; text-align: center; }
+.photo-slot__hint b { font-size: 1.8rem; color: var(--gold-light); font-weight: 400; line-height: 1; }
+.photo-slot__hint small { font-size: 0.72rem; opacity: 0.75; }
+.editor-fields { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.editor-fields .field-label { margin: 0; }
+.editor-fields .name-input { width: 100%; }
+.editor-fields .mini-btn { flex: 0 0 auto; }
+.tablet-preview { color: var(--text-muted); font-size: 0.82rem; line-height: 1.6; }
+.tablet-preview b { color: var(--gold-light); }
+.save-error { margin-top: 8px; color: #e7a2a2; font-size: 0.85rem; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }
+.dialog-actions .mini-btn { flex: 0 0 auto; min-height: 44px; padding: 0 18px; }
+@media (max-width: 480px) {
+  .editor-cols { flex-direction: column; align-items: center; }
+  .editor-fields { width: 100%; }
 }
 </style>

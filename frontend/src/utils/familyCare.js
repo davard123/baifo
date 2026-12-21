@@ -12,9 +12,14 @@ const SPOKEN = {
   spouse: '故去的爱人',
   child: '故去的孩子',
   general: '故人',
+  waigong: '外公',
+  waipo: '外婆',
+  husband: '故去的爱人',
+  wife: '故去的爱人',
 }
 
 export function spokenName(slug) {
+  if (typeof slug === 'string' && slug.startsWith('custom:')) return slug.slice(7).trim() || '先人'
   return SPOKEN[slug] || '先人'
 }
 

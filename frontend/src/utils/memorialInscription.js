@@ -46,6 +46,27 @@ const RELATIONSHIP_FORMATS = Object.freeze({
     // A family name is optional for a collective memorial.
     format: name => `${name}氏列祖列宗之位`,
   },
+  // 2026-12-21 自己添加先人：外公外婆、丈夫妻子分开选
+  waigong: {
+    label: '外公',
+    blank: '先外祖父之位',
+    format: name => `先外祖父 ${name} 大人之位`,
+  },
+  waipo: {
+    label: '外婆',
+    blank: '先外祖母之位',
+    format: name => `先外祖母 ${name} 大人之位`,
+  },
+  husband: {
+    label: '丈夫',
+    blank: '先夫之位',
+    format: name => `先夫 ${name} 之位`,
+  },
+  wife: {
+    label: '妻子',
+    blank: '先妻之位',
+    format: name => `先妻 ${name} 之位`,
+  },
   general: {
     label: '其他',
     blank: '有缘故人之位',
@@ -57,8 +78,13 @@ export function normalizeInscription(value) {
   return String(value ?? '').trim()
 }
 
+// 自己填的称呼写成 'custom:舅舅'
+function customCall(slug) {
+  return typeof slug === 'string' && slug.startsWith('custom:') ? slug.slice(7).trim() : ''
+}
+
 export function relationshipLabel(slug) {
-  return RELATIONSHIP_FORMATS[slug]?.label || '其他'
+  return RELATIONSHIP_FORMATS[slug]?.label || customCall(slug) || '其他'
 }
 
 /**
@@ -67,6 +93,8 @@ export function relationshipLabel(slug) {
  */
 export function buildInscription(slug, personName, fallbackTitle = '') {
   const name = normalizeInscription(personName)
+  const call = customCall(slug)
+  if (call) return name ? `${call} ${name} 之位` : (normalizeInscription(fallbackTitle) || `${call}之位`)
   if (!name) return normalizeInscription(fallbackTitle) || RELATIONSHIP_FORMATS[slug]?.blank || '先人之位'
   return (RELATIONSHIP_FORMATS[slug] || RELATIONSHIP_FORMATS.general).format(name)
 }
