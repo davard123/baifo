@@ -323,17 +323,18 @@ async function onCardPhoto(p, e) {
   gap: 40px;
 }
 
+/* 2026-12-21 David：标题区矮一点，进来就看到「我的先人」 */
 .site-header {
   text-align: center;
-  padding: 60px 20px 40px;
+  padding: 18px 20px 6px;
   animation: fadeInUp 0.7s ease both;
 }
-.header-icon { font-size: 3rem; margin-bottom: 16px; }
+.header-icon { font-size: 2rem; margin-bottom: 4px; }
 .site-header h1 {
-  font-size: 2.6rem;
+  font-size: 2rem;
   color: var(--text-muted);
   letter-spacing: 0.12em;
-  margin-bottom: 12px;
+  margin-bottom: 4px;
   text-shadow: 0 2px 12px rgba(30, 20, 10, 0.15);
 }
 .site-header p { color: var(--text-muted); font-size: 1.05rem; }
@@ -726,12 +727,12 @@ async function onCardPhoto(p, e) {
 @media (max-width: 900px) {
   .ancestors-shell { padding: 0 12px 48px; gap: 20px; }
   .card { padding: 20px 16px; }
-  .site-header { padding: 36px 12px 24px; }
+  .site-header { padding: 14px 12px 6px; }
   .record-grid { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 600px) {
-  .site-header h1 { font-size: 1.9rem; }
+  .site-header h1 { font-size: 1.6rem; }
   .catalog-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
   .selection-guide {
     padding: 16px;
@@ -751,7 +752,7 @@ async function onCardPhoto(p, e) {
   background: rgba(255, 248, 233, 0.04);
 }
 .empty-tablet { font-size: 2.6rem; }
-.empty-state p { color: var(--text-muted); font-size: 0.95rem; line-height: 1.8; }
+.empty-state p { color: #5a4a3e; font-size: 0.95rem; line-height: 1.8; }
 .add-btn {
   min-height: 44px; padding: 0 22px; border: none; border-radius: 12px;
   background: linear-gradient(135deg, #e0b76e, #f0d091); color: #2a1c0c;
