@@ -69,7 +69,8 @@ export const BUDDHAS = [
     mudraNote: '手持念珠、袒腹含笑，为汉地布袋和尚常见造型。',
     variants: [
       { image: '/buddha-variants/a4-budai-sack-20261024.webp', anchorShift: [106.431766, -79.702205], targetOutputPixel: [585.431766, 416.297795], mudra: '扶布袋与念珠', mudraNote: '右手扶布袋，左手持念珠；依据汉地布袋和尚常见造型。' },
-      { image: '/buddha-variants/a4-crowned-20261024.webp', anchorShift: [221.486979, -6.56], targetOutputPixel: [700.486979, 489.44], mudra: '天冠宝塔', mudraNote: '弥勒菩萨倚坐像，天冠中见小宝塔；依据传统弥勒菩萨造像。' },
+      // 2026-12-21 David：原来戴天冠那张是布袋和尚的脸配菩萨冠，不伦不类，换成双手举元宝的站像
+      { image: '/buddha-variants/a4-yuanbao-20261221.webp', anchorShift: [344, -368], targetOutputPixel: [823, 128], mudra: '双手举元宝', mudraNote: '笑佛双手高举金元宝，寓意招财纳福、欢喜自在；依据汉地布袋和尚常见造型。' },
     ],
     thumb: '/thumbs/buddha-a4.webp?v=20260810',
     desc: '弥勒菩萨现居兜率内院，未来当于此土成佛，以欢喜慈悲之心度化众生，象征未来光明与希望。',
