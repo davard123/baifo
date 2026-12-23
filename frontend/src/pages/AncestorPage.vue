@@ -461,6 +461,7 @@ useWakeLock()
             />
           </template>
           <FamilyCare kind="ancestor" :slug="ancestor.rel" />
+          <p class="family-shrine-tip">想让家里人看到同样的牌位、知道谁来上过香？<router-link to="/ancestors/">到「拜祭先人」点「和家人共用」</router-link>。</p>
           <section class="inscription-editor" aria-labelledby="inscription-editor-title">
           <div class="editor-title-row">
             <div>
@@ -547,7 +548,7 @@ useWakeLock()
               <router-link to="/ancestors" class="reselect-link">更换祭拜对象</router-link>
             </section>
             <section class="privacy-note">
-              <p>先人姓名、照片和你写的追思默认只保存在你自己的手机里；只有你选了「公开到心愿墙」，追思才会显示在网站上（名字只显示第一个字）。</p>
+              <p>先人姓名、照片和你写的追思默认只保存在你自己的手机里。只有你在「拜祭先人」页点了「和家人共用」并确认，勾选的姓名和照片才会加锁存到网站上，给拿到链接的家人看；只有你选了「公开到心愿墙」，追思才会显示在网站上（名字只显示第一个字）。</p>
             </section>
           </details>
 
@@ -1163,6 +1164,8 @@ useWakeLock()
   border-top: 1px solid rgba(242, 200, 121, 0.16);
   margin: 16px 0;
 }
+.family-shrine-tip { margin-top: 10px; font-size: 0.9rem; line-height: 1.7; color: var(--text-muted); }
+.family-shrine-tip a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 </style>
 
 <style>

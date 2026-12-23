@@ -17,3 +17,11 @@ binding = "WALL"
 database_name = "fopusha-wall"
 database_id = "7f2f8837-88a1-4ae9-995e-7c77c834b650"
 migrations_dir = "migrations-wall"
+
+# 家族祠堂：只存密文，和心愿墙分开放。
+# 上线前先 `npx wrangler d1 create fopusha-family`，把返回的 database_id 填到下面，否则部署会失败。
+[[d1_databases]]
+binding = "FAMILY"
+database_name = "fopusha-family"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations-family"

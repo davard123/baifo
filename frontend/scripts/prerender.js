@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { SITE, canonicalUrl } from './seo.config.js'
+import { SITE, FAMILY_PAGE, canonicalUrl } from './seo.config.js'
 import { getStaticPages } from './seo.jing.js'
 import { getStaticNavigation } from './static-navigation.js'
 import { SOUND_HELP } from '../src/data/soundHelp.js'
@@ -243,4 +243,17 @@ for (const page of staticPages) {
     : path.join(distDir, HANT_DIR, normalizedPath.slice(1), 'index.html')
   fs.mkdirSync(path.dirname(hantPath), { recursive: true })
   fs.writeFileSync(hantPath, renderPage(toHantPage(page), staticPages).replace(/^[ \t]+$/gm, ''), 'utf8')
+}
+
+// 家族祠堂 /jia/：不进 staticPages（所以也不进站点地图和导航），不让收录。
+// 这一页的安全规则（public/_headers）不许运行写在页面里的脚本，所以把它们拿掉。
+for (const page of [FAMILY_PAGE, toHantPage(FAMILY_PAGE)]) {
+  const html = renderPage(page, staticPages)
+    .replace(/<meta name="robots" content="[^"]*" \/>/, '<meta name="robots" content="noindex,nofollow" />\n    <meta name="referrer" content="no-referrer" />')
+    .replace(/[ \t]*<script(?![^>]*\bsrc=)[^>]*>[\s\S]*?<\/script>\n?/g, '')
+    .replace(/[ \t]*<link rel="alternate"[^>]*>\n?/g, '')
+    .replace(/<nav aria-label=[\s\S]*?<\/nav>/, '')
+  const dir = path.join(distDir, page.hant ? HANT_DIR : '', FAMILY_PAGE.path.slice(1))
+  fs.mkdirSync(dir, { recursive: true })
+  fs.writeFileSync(path.join(dir, 'index.html'), html, 'utf8')
 }

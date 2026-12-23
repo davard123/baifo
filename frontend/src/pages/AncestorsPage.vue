@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { ANCESTORS } from '../data/ancestors.js'
+import FamilyShare from '../components/FamilyShare.vue'
 import { useRouter } from 'vue-router'
 import { getPhoto, savePhoto, clearPhoto } from '../utils/localPhoto.js'
 import { renderTablet } from '../utils/tabletCanvas.js'
@@ -19,7 +20,15 @@ const ancestorFaqs = [
   },
   {
     q: '照片和姓名会上传吗？',
-    a: '不会。添加的先人、照片和姓名只保存在你自己的手机或电脑上，不会上传，别人看不到。换一台设备要重新添加。',
+    a: '平时不会。添加的先人、照片和姓名只保存在你自己的手机或电脑上，别人看不到，换一台设备要重新添加。只有你自己点「和家人共用」、勾选了哪几位并且确认以后，那几位的姓名和照片才会加锁存到网站上，拿到链接的家人才能打开，我们也看不到内容。',
+  },
+  {
+    q: '怎么和家里人一起祭拜？',
+    a: '先在「我的先人」里添加，再点「和家人共用」，勾选要放进祠堂的先人，建好以后把链接发到家人群。家里人点开就能看到同样的牌位，可以上香、留一句话，不用注册。',
+  },
+  {
+    q: '建了家族祠堂，以后不想要了怎么办？',
+    a: '用建祠堂的那台手机打开祠堂，在最下面的「管理祠堂」里可以撤下某一位、换一个新链接，或者把整个祠堂删掉。删掉以后牌位、照片和上香记录都没有了，发出去的链接也打不开。',
   },
 ]
 
@@ -179,7 +188,7 @@ async function onCardPhoto(p, e) {
       <div class="section-header">
         <div>
           <h2 class="section-title">我的先人</h2>
-          <p class="section-sub">要祭拜哪一位就添加哪一位，可以加好几位。只存在这台设备上，不上传。</p>
+          <p class="section-sub">要祭拜哪一位就添加哪一位，可以加好几位。平时只存在这台设备上，你点了「和家人共用」才会上传。</p>
         </div>
       </div>
 
@@ -215,6 +224,8 @@ async function onCardPhoto(p, e) {
           </button>
         </div>
       </template>
+
+      <FamilyShare :people="people" />
 
       <details class="direct-fold">
         <summary>不添加，直接进入通用牌位</summary>
@@ -268,7 +279,7 @@ async function onCardPhoto(p, e) {
             </div>
           </div>
 
-          <p class="setup-note">📱 照片和姓名只存在你自己的手机上，不会上传，别人看不到。</p>
+          <p class="setup-note">📱 照片和姓名只存在你自己的手机上，别人看不到。以后你自己点「和家人共用」，才会上传。</p>
           <p v-if="saveError" class="save-error" role="alert">{{ saveError }}</p>
           <div class="dialog-actions">
             <button type="button" class="mini-btn" @click="editor = null">取消</button>

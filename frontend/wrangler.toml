@@ -9,3 +9,8 @@ binding = "AI"
 [[kv_namespaces]]
 binding = "QIUCAI_LIMIT"
 id = "6dae0a6cc1324e839c75fdceb4822a7c"
+
+# 家族祠堂接口：/api/family/* 转给 fopusha-api（见 functions/api/family）
+[[services]]
+binding = "FAMILY_API"
+service = "fopusha-api"

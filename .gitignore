@@ -21,3 +21,6 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Wrangler 本地测试数据
+.wrangler/

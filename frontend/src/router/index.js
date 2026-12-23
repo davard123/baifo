@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { warmApi } from '../api.js'
 import { routeRecovery } from '../recovery/index.js'
 import { recoverableLoader, observeHistory, installRecovery } from '../recovery/route-recovery.mjs'
+import { isFamilyPath } from '../utils/familyPath.js'
 import { HANT_PREFIX, isHantPath, stripHant, toHant } from '../i18n/hant.js'
 
 const Home = () => import('../pages/Home.vue')
@@ -18,6 +19,7 @@ const QifuPage = () => import('../pages/QifuPage.vue')
 const QiucaiPage = () => import('../pages/QiucaiPage.vue')
 const FangweiPage = () => import('../pages/FangweiPage.vue')
 const RuzhaiPage = () => import('../pages/RuzhaiPage.vue')
+const FamilyShrinePage = () => import('../pages/FamilyShrinePage.vue')
 const AboutPage = () => import('../pages/AboutPage.vue')
 const NotFoundPage = () => import('../pages/NotFoundPage.vue')
 
@@ -58,6 +60,7 @@ const PAGE_ROUTES = [
     { path: '/nianjing/:slug', component: NianjingPage },
     { path: '/qiucai', component: QiucaiPage },
     { path: '/qiucai/:slug', component: QiucaiPage },
+    { path: '/jia', component: FamilyShrinePage },
     { path: '/about', component: AboutPage },
     { path: '/caishen-fangwei', component: FangweiPage },
     { path: '/caishen-fangwei/:date', component: FangweiPage },
@@ -79,6 +82,8 @@ const router = createRouter({
     { path: '/:pathMatch(.*)*', component: NotFoundPage },
   ],
   scrollBehavior(to) {
+    // 祠堂网址 # 后面是钥匙，不是页面里的位置
+    if (isFamilyPath(to.path)) return { top: 0 }
     if (to.hash) {
       return {
         el: to.hash,
@@ -113,12 +118,17 @@ router.replace = ((to) => originalReplace(withTrailingSlashTarget(to)))
 
 const WARMUP_ROUTES = ['/buddha/', '/ancestor/', '/ancestors/']
 router.beforeEach((to, from) => {
-  if (WARMUP_ROUTES.some((p) => stripHant(to.path).startsWith(p))) {
-    warmApi()
-  }
   // 在繁体页面里点站内链接，留在繁体版
   if (isHantPath(from.path) && !isHantPath(to.path)) {
     return toHant(to.fullPath)
+  }
+  // 进出家族祠堂一律整页刷新：那一页不能有外部脚本，别的页面已经加载过的也不能带进去
+  if (from.matched.length && isFamilyPath(from.path) !== isFamilyPath(to.path)) {
+    window.location.assign(to.fullPath)
+    return false
+  }
+  if (WARMUP_ROUTES.some((p) => stripHant(to.path).startsWith(p))) {
+    warmApi()
   }
 })
 

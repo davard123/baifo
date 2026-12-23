@@ -14,6 +14,8 @@ const props = defineProps({
   subject: { type: String, default: '' },
   // 'bar'：舞台上拜完后浮出的小条；'section'：面板里的完整版
   variant: { type: String, default: 'section' },
+  // 只要「提醒我」（家族祠堂页有自己的邀请方式）
+  remindOnly: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['close'])
@@ -99,12 +101,12 @@ function saveReminders() {
       <p class="fc-lead">{{ lead }}</p>
     </template>
     <template v-else>
-      <h2 class="fc-title">和家人一起，记得日子</h2>
-      <p class="fc-sub">{{ sub }}</p>
+      <h2 class="fc-title">{{ remindOnly ? '记得日子' : '和家人一起，记得日子' }}</h2>
+      <p class="fc-sub">{{ remindOnly ? '忌日、除夕、清明，手机会提前一天提醒你。' : sub }}</p>
     </template>
 
     <div class="fc-actions">
-      <button type="button" class="fc-btn fc-btn--primary" @click="invite">叫家人一起来拜</button>
+      <button v-if="!remindOnly" type="button" class="fc-btn fc-btn--primary" @click="invite">叫家人一起来拜</button>
       <button type="button" class="fc-btn" :aria-expanded="open === 'remind'" @click="open = open === 'remind' ? '' : 'remind'">提醒我</button>
     </div>
 

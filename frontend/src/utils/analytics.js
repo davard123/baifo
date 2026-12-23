@@ -6,6 +6,9 @@
 // 隐私：事件里只放财神、场景、职业这类选项编号，绝不放用户填的名字、心愿、照片。
 // 页面浏览由 GA4 自带的“增强型衡量”自动记录（包括站内切换页面），这里不重复发送。
 
+// 家族祠堂（/jia/）的网址里带着钥匙，那一页完全不加载 GA：外部脚本能读到整个网址，只改上报的地址不够。
+// 那一页的次数由自己的接口记，只有数字（worker/src/family.ts）。进出那一页都是整页刷新（router/index.js）。
+
 const GA_ID = 'G-ZT3FJG2W4D'
 
 let ready = false
@@ -13,6 +16,7 @@ let ready = false
 export function initAnalytics() {
   if (ready || !GA_ID || typeof window === 'undefined') return
   if (!/(^|\.)fopusha\.com$/.test(window.location.hostname)) return
+  if (/^(\/zh-hant)?\/jia(\/|$)/i.test(window.location.pathname)) return
   ready = true
 
   window.dataLayer = window.dataLayer || []

@@ -1,8 +1,9 @@
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import { handleUnsubscribe, runDailyReminders } from './reminders'
+import { family, type FamilyBindings } from './family'
 
-type Bindings = {
+type Bindings = FamilyBindings & {
   SUPABASE_URL: string
   SUPABASE_SERVICE_KEY: string
   RESEND_API_KEY: string
@@ -18,11 +19,15 @@ const GOLD = '#c8a96e'
 
 const app = new Hono<{ Bindings: Bindings }>()
 
-app.use('*', cors({
+const openCors = cors({
   origin: '*',
   allowMethods: ['GET', 'POST', 'OPTIONS'],
   allowHeaders: ['*'],
-}))
+})
+// 家族祠堂只许本站页面调用，自己管来源，不套这条
+app.use('*', (c, next) => (c.req.path.startsWith('/family/') ? next() : openCors(c, next)))
+
+app.route('/family', family)
 
 // ---- Supabase PostgREST helpers ---------------------------------------------
 

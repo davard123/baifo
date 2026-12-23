@@ -5,6 +5,7 @@ import router, { disposeRouterRecovery } from './router/index.js'
 import { routeRecovery } from './recovery/index.js'
 import { warmApi } from './api.js'
 import { initAnalytics } from './utils/analytics.js'
+import { isFamilyPath } from './utils/familyPath.js'
 import { autoHantTarget, rememberScript } from './i18n/hant.js'
 
 // 分析只在这里同步建立本地队列，真正的第三方脚本在 analytics.js 里延后加载；
@@ -27,7 +28,7 @@ function scheduleNonCritical(task) {
 }
 
 initAnalytics()
-scheduleNonCritical(warmApi)
+if (!isFamilyPath(window.location.pathname)) scheduleNonCritical(warmApi)
 
 // 读繁体的访客（浏览器语言是台湾、香港、澳门，或之前选过繁體中文）打开简体网址时，直接换到繁体版
 const hantTarget = autoHantTarget(

@@ -44,7 +44,15 @@ export function inviteText(kind, slug, subject = '') {
 }
 
 // 邀请图：标题 + 二维码，微信里长按图片就能保存、转发，家人长按二维码直接打开
-export async function inviteCard(kind, slug, subject = '') {
+export function inviteCard(kind, slug, subject = '') {
+  const title = kind === 'ancestor' ? `一起来祭拜${spokenName(slug)}`
+    : kind === 'qiucai' ? `一起来拜${subject || '财神'}` : `一起来拜${subject}`
+  const sub = kind === 'ancestor' ? '回不了家，也能上一炷香、敬一杯酒'
+    : kind === 'qiucai' ? '上香、献元宝，全家都沾沾财气' : '上一炷香，为家里人祈一份平安'
+  return drawInviteCard({ title, sub, url: inviteUrl(), foot: '长按识别二维码，一起来拜' })
+}
+
+export async function drawInviteCard({ title, sub, url, foot }) {
   const { toCanvas } = await import('qrcode')
   const W = 720, H = 960
   const canvas = document.createElement('canvas')
@@ -61,10 +69,6 @@ export async function inviteCard(kind, slug, subject = '') {
   ctx.strokeRect(24, 24, W - 48, H - 48)
 
   const serif = '"Noto Serif SC", "Songti SC", "SimSun", serif'
-  const title = kind === 'ancestor' ? `一起来祭拜${spokenName(slug)}`
-    : kind === 'qiucai' ? `一起来拜${subject || '财神'}` : `一起来拜${subject}`
-  const sub = kind === 'ancestor' ? '回不了家，也能上一炷香、敬一杯酒'
-    : kind === 'qiucai' ? '上香、献元宝，全家都沾沾财气' : '上一炷香，为家里人祈一份平安'
   ctx.textAlign = 'center'
   ctx.fillStyle = '#f5d9a0'
   ctx.font = `bold 56px ${serif}`
@@ -74,14 +78,14 @@ export async function inviteCard(kind, slug, subject = '') {
   ctx.fillText(sub, W / 2, 215, W - 100)
 
   const qr = document.createElement('canvas')
-  await toCanvas(qr, inviteUrl(), { width: 400, margin: 2, errorCorrectionLevel: 'M' })
+  await toCanvas(qr, url, { width: 400, margin: 2, errorCorrectionLevel: 'M' })
   ctx.fillStyle = '#fff'
   ctx.fillRect(W / 2 - 220, 280, 440, 440)
   ctx.drawImage(qr, W / 2 - 200, 300, 400, 400)
 
   ctx.fillStyle = '#f5d9a0'
   ctx.font = `34px ${serif}`
-  ctx.fillText('长按识别二维码，一起来拜', W / 2, 800)
+  ctx.fillText(foot, W / 2, 800, W - 100)
   ctx.fillStyle = '#b9a07a'
   ctx.font = `24px ${serif}`
   ctx.fillText('fopusha.com', W / 2, 870)

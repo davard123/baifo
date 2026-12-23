@@ -17,5 +17,14 @@ export async function onRequest(context) {
     return Response.redirect(url.toString(), 301)
   }
 
+  // 有的聊天软件会把家族祠堂链接里的 # 变成 %23，那样就成了不存在的网址；改回来
+  const shrine = url.pathname.match(/^(\/zh-hant)?\/jia\/%23([A-Za-z0-9_-]+)\/?$/)
+  if (shrine) {
+    return new Response(null, {
+      status: 302,
+      headers: { Location: `${shrine[1] || ''}/jia/#${shrine[2]}`, 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store' },
+    })
+  }
+
   return context.next()
 }

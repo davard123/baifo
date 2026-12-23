@@ -51,3 +51,19 @@
 
 /llms-full.txt
   Cache-Control: public, max-age=3600
+
+# 家族祠堂：钥匙在网址 # 后面，这一页不许任何外部脚本运行、不许连别的域名，也不带来源地址。
+# no-transform：Cloudflare 会自动往网页里塞自家的统计脚本，这样它就不塞；万一塞了，下面的规则也不让它运行
+/jia/*
+  ! Referrer-Policy
+  Referrer-Policy: no-referrer
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store, no-transform
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self'; connect-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+
+/zh-hant/jia/*
+  ! Referrer-Policy
+  Referrer-Policy: no-referrer
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store, no-transform
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self'; connect-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'

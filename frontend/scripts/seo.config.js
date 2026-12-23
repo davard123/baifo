@@ -950,8 +950,20 @@ export function assemblePages(jingPages) {
   ]
 }
 
+// 家族祠堂：只给拿到链接的家人看，不进站点地图和导航，搜索引擎不收
+export const FAMILY_PAGE = {
+  path: '/jia',
+  noindex: true,
+  title: '家族祠堂',
+  description: '和家里人一起，给先人上一炷香。',
+  heading: '家族祠堂',
+  summary: '正在打开…',
+  schema: [],
+}
+
 export async function getSeoByPath(path) {
   const normalizedPath = !path || path === '/' ? '/' : path.replace(/\/+$/, '')
+  if (normalizedPath === FAMILY_PAGE.path) return FAMILY_PAGE
   if (normalizedPath === '/jing' || normalizedPath.startsWith('/jing/')) {
     const { getJingPages } = await import('./seo.jing.js')
     return getJingPages().find((page) => page.path === normalizedPath) ?? null

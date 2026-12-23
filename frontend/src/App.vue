@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import AudioPlayer from './components/AudioPlayer.vue'
 import RecoveryShell from './recovery/RecoveryShell.vue'
 import NianfoDrawer from './components/NianfoDrawer.vue'
+import { isFamilyPath } from './utils/familyPath.js'
 import { canonicalUrl, getSeoByPath, SITE } from '../scripts/seo.config.js'
 import { isHantPath, stripHant, toHant, startHant, loadConverter } from './i18n/hant.js'
 import { tidyHantCopy } from './i18n/hantSutra.js'
@@ -91,7 +92,7 @@ async function applyRouteSeo(fullPath) {
   upsertMeta('meta[name="description"]', { name: 'description', content: description })
   upsertMeta('meta[name="robots"]', {
     name: 'robots',
-    content: isKnownPage
+    content: page?.noindex ? 'noindex,nofollow' : isKnownPage
       ? 'index,follow,max-image-preview:large,max-snippet:300,max-video-preview:-1'
       : 'noindex,follow,max-image-preview:large,max-snippet:300,max-video-preview:-1',
   })
@@ -133,8 +134,10 @@ watch(
 
 // 页面底部的简繁切换（普通 <a>，整页刷新切换，不受繁体链接改写影响）
 const isHant = computed(() => isHantPath(route.path))
-const hansHref = computed(() => stripHant(route.path))
-const hantHref = computed(() => toHant(route.path))
+// 祠堂的钥匙在 # 后面，切换简繁时要带上
+const isFamily = computed(() => isFamilyPath(route.path))
+const hansHref = computed(() => stripHant(route.path) + (isFamily.value ? route.hash : ''))
+const hantHref = computed(() => toHant(route.path) + (isFamily.value ? route.hash : ''))
 // Full-viewport rituals keep navigation inside their drawers. Qiucai provides
 // its language link there, so a document footer must not add a scroll target.
 // 念经页满屏，底部是自己的控制条和木鱼/佛乐，全站浮动按钮和背景音乐都不放
@@ -150,7 +153,7 @@ const showSwitch = computed(() => !isNianjingReader.value && !/^\/(buddha|ancest
     <a v-else :href="hantHref" hreflang="zh-Hant" lang="zh-Hant">繁體中文</a>
   </p>
   <AudioPlayer v-if="!isNianjingReader" />
-  <NianfoDrawer v-if="!isNianjingReader" />
+  <NianfoDrawer v-if="!isNianjingReader && !isFamily" />
 </template>
 
 <style>
