@@ -411,6 +411,10 @@ export const GUIDES = {
     ],
     "related": [
       {
+        "label": "2027犯太岁生肖对照、拜太岁时间",
+        "to": "/topic/fan-taisui-2027"
+      },
+      {
         "label": "在线祭祖指南",
         "to": "/guide/ancestors"
       },
